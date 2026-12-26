@@ -110,6 +110,7 @@ button{font:inherit;color:inherit}
 .ch .n{flex:none;display:grid;place-items:center;width:27px;height:27px;border-radius:50%;border:2px solid currentColor;font-size:14px;font-weight:700;line-height:1}
 .ch .x{flex:1}
 .ch em{flex:none;font-style:normal;font-weight:700;font-size:15px}
+.peek{display:block;min-height:46px;margin:6px 0 0;padding:6px 0;background:none;border:0;color:var(--sub);font-weight:500;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
 .ch:disabled{color:inherit;cursor:default}
 button.ch:not(:disabled):hover,label.ch:hover{border-color:var(--ink)}
 .ch.right{background:var(--room);border-color:var(--ink)}

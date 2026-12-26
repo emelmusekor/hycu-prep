@@ -93,20 +93,22 @@
   /* 오늘 할 공부: 그날 처음 열 때 정하고 하루 동안 바꾸지 않는다 */
   function day() {
     const k = today(), x = xday(), old = S.day && S.day.k === k ? S.day : null; if (old && old.x === x) return old;
-    S.xd = iso(x); const left = x - k, c = old ? old.c : {}, fin = old ? old.l.filter(i => done(lesson[i])) : [], todo = LES.filter(l => !done(l)), last = Math.max(0, ...Object.values(S.exam).map(e => e.at ? kday(new Date(e.at)) : 0));
-    const e = left > 0 && (!todo.length || LES.length - todo.length > 5 && k - last > 2) || c.e ? 1 : 0;
-    S.day = { k, x, c, e, l: left > 0 ? [...fin, ...todo.map(l => l.id)].slice(0, Math.max(fin.length, perDay(todo.length + fin.length, left))) : fin, s: !S.sm || left === 1 || c.s ? 1 : 0, r: Math.min(20, missed().length) + (c.w || 0), n: left < 1 ? 0 : !e ? 20 : todo.length ? 0 : 10 };
+    S.xd = iso(x); const left = x - k, c = old ? old.c : {}, fin = old ? old.l.filter(i => done(lesson[i])) : [], todo = LES.filter(l => !done(l)), cnt = LES.length - todo.length, last = Math.max(0, ...Object.values(S.exam).map(e => e.at ? kday(new Date(e.at)) : 0));
+    const e = left > 0 && (!todo.length || (cnt > 7 || left < 6) && k - last > 2) || c.e ? 1 : 0;
+    S.day = { k, x, c, e, l: left > 0 ? [...fin, ...todo.map(l => l.id)].slice(0, Math.max(fin.length, perDay(todo.length + fin.length, left))) : fin, s: c.s || left === 1 || !S.sm && (cnt > 5 || left < 6) && (!e || !todo.length) ? 1 : 0, r: Math.min(20, missed().length) + (c.w || 0), n: left < 1 ? 0 : e ? (todo.length ? 0 : 10) : cnt < 6 ? 10 : 20 };
     save(); return S.day;
   }
+  const learned = () => { const l = LES.filter(done); return (l.length ? l : day().l.map(i => lesson[i])).flatMap(l => MAKE.of[l.id] || []); };
+  const DRILL = { learned: '배운 유형 풀기', weak: '자주 틀리는 유형 풀기', '': '섞어서 풀기' };
   const tally = k => { const c = day().c; c[k] = (c[k] || 0) + 1; };
   function tasks() { // [이름, 주소, 오른쪽 글, 마쳤는지, 분, 누르면 마친 것으로 볼 이름]
-    const d = day(), c = d.c, left = d.x - d.k, L = [], of = (k, n) => `${Math.min(c[k] || 0, n)} / ${n}문제`, hard = (c.m || 0) >= d.n ? d.w : weak().length;
+    const d = day(), c = d.c, left = d.x - d.k, L = [], of = (k, n) => `${Math.min(c[k] || 0, n)} / ${n}문제`, now = nextLesson() ? 'learned' : weak().length ? 'weak' : '', way = (c.m || 0) >= d.n && d.w in DRILL ? d.w : now;
     if (S.run) L.push(['풀던 시험 이어서 보기', `#exam/${S.run.n}`, '', false, 0]);
     d.l.forEach(i => L.push([lesson[i].t, '#study/' + i, lesson[i].min + '분', done(lesson[i]), lesson[i].min]));
     if (d.s && left >= 0) L.push(['학교 맛보기 시험 풀기', SITE + '/user/comm/html/go_AG09.do', '10분', c.s > 0, 10, 's']);
     if (d.e) L.push(['모의시험 한 번 보기', c.e ? '#exam' : `#exam/${nextExam()}`, '35분', c.e > 0, 35]);
     if (d.r) L.push(['틀린 문제 다시 풀기', '#retest', of('w', d.r), (c.w || 0) >= d.r || !missed().length, d.r]);
-    if (d.n) L.push([hard ? '자주 틀리는 유형 풀기' : '섞어서 풀기', hard ? '#more/weak' : '#more', of('m', d.n), (c.m || 0) >= d.n, d.n]);
+    if (d.n) L.push([DRILL[way], '#more' + (way && '/' + way), of('m', d.n), (c.m || 0) >= d.n, d.n]);
     if (left === 0 || left === 1) L.push(['학교의 교육이념과 목표 한 번 더 읽기', '#study/H1', '5분', c.h > 0, 5, 'h']);
     if (left === 0) L.push(['시험 보는 날 지킬 것 읽기', '#apply', '2분', c.a > 0, 2, 'a']);
     return L;
@@ -159,14 +161,14 @@
   /* 문제 하나를 보여 주고, 답을 고르면 바로 풀이를 붙인다 */
   let keys = null;
   function one(box, q, id, count, after) {
-    box.innerHTML = `<div class="qhead"><span>${esc(q.kind || '')}</span><span>${count}</span></div>${ask(q)}<div class="chs">${q.c.map((_, k) => `<button class="ch" data-k="${k}"><span class="n">${k + 1}</span><span class="x">${label(q, k)}</span></button>`).join('')}</div><div aria-live="polite" class="res"></div>`;
+    box.innerHTML = `<div class="qhead"><span>${esc(q.kind || '')}</span><span>${count}</span></div>${ask(q)}<div class="chs">${q.c.map((_, k) => `<button class="ch" data-k="${k}"><span class="n">${k + 1}</span><span class="x">${label(q, k)}</span></button>`).join('')}</div><button class="peek">모르겠으면 풀이 먼저 보기</button><div aria-live="polite" class="res"></div>`;
     const answer = p => {
       const good = p === q.a; keys = null; mark(id, good, q); const [t, go] = after(good); save();
-      $('.chs', box).outerHTML = shown(q, p);
+      $('.chs', box).outerHTML = shown(q, p); $('.peek', box).remove();
       $('.res', box).innerHTML = `${because(q, p, good ? '맞았습니다' : `정답은 ${q.a + 1}번입니다`)}<div class="btns"><button class="btn go">${t}</button></div>`;
       const g = $('.go', box); g.focus({ preventScroll: true }); g.onclick = () => { go(); box.scrollIntoView({ block: 'start' }); };
     };
-    $$('.ch', box).forEach(b => b.onclick = () => answer(+b.dataset.k));
+    $$('.ch', box).forEach(b => b.onclick = () => answer(+b.dataset.k)); $('.peek', box).onclick = () => answer(-1);
     keys = k => { const b = $$('.ch', box)[k]; if (b && !b.disabled) answer(k); };
   }
   function quiz(box, qs, ids, end, key) {
@@ -188,7 +190,7 @@
     const ext = t => t[5] === 's' ? ' target="_blank" rel="noopener"' : '', kk = t => t[5] ? ` data-c="${t[5]}"` : '';
     const cta = !open ? '<a class="btn" href="#apply">서류와 날짜 보기</a>' : left < 0 ? '<button class="btn did">시험을 봤습니다</button>' : next ? `<a class="btn" href="${next[1]}"${ext(next)}${kk(next)}>${/^#study\/(?!H1$)/.test(next[1]) ? `‘${esc(next[0])}’ 공부하기` : esc(next[0])}</a>` : '<a class="btn" href="#more">섞어서 계속 풀기</a>';
     main.innerHTML = `<section class="hero"><div class="wrap"><div><h1 tabindex="-1">${h}</h1>${open ? `<p class="when"><label for="xd">시험 볼 날</label><input type="date" id="xd" min="${iso(today())}" max="${iso(kday(DL))}" value="${iso(xday())}"><span>${WD(xday())}요일</span></p>` : ''}<p class="pace">${sub}${open && left > 0 ? ' ' + pace() : ''}</p>
-      ${L.length ? `<section class="today"><h2>오늘 할 공부</h2><ul>${L.map(t => `<li><a href="${t[1]}"${t[3] ? ' class="fin"' : ''}${ext(t)}${kk(t)}><i></i><span>${esc(t[0])}</span><small>${t[3] ? '마침' : t[2]}</small></a></li>`).join('')}</ul><p>${next ? `모두 하면 ${min}분쯤 걸립니다.` : '오늘 할 공부를 마쳤습니다.'}${q ? ` 오늘 ${q}문제를 풀었습니다.` : ''}</p></section>` : ''}<div class="btns">${cta}${!open || left < 0 ? '' : left === 0 ? `<a class="btn ghost" href="${SITE}/user/nwAdms/go/samsung/index.do" target="_blank" rel="noopener">학교 지원 화면 열기</a><button class="btn ghost did">시험을 봤습니다</button>` : next ? '<a class="btn ghost" href="#more">섞어서 계속 풀기</a>' : ''}</div></div><div class="waferbox">${wafer(true)}</div></div></section>
+      ${L.length ? `<section class="today"><h2>오늘 할 공부</h2><ul>${L.map(t => `<li><a href="${t[1]}"${t[3] ? ' class="fin"' : ''}${ext(t)}${kk(t)}><i></i><span>${esc(t[0])}</span><small>${t[3] ? '마침' : t[2]}</small></a></li>`).join('')}</ul><p>${next ? `모두 하면 ${min}분쯤 걸립니다.` : '오늘 할 공부를 마쳤습니다.'}${q ? ` 오늘 ${q}문제를 풀었습니다.` : ''}</p></section>` : ''}<div class="btns">${cta}${!open || left < 0 ? '' : left === 0 ? `<a class="btn ghost" href="${SITE}/user/nwAdms/go/samsung/index.do" target="_blank" rel="noopener">학교 지원 화면 열기</a><button class="btn ghost did">시험을 봤습니다</button>` : next && LES.some(done) ? `<a class="btn ghost" href="#more${nextLesson() ? '/learned">배운 유형' : '">섞어서'} 계속 풀기</a>` : ''}</div></div><div class="waferbox">${wafer(true)}</div></div></section>
       <div class="wrap wcap">${ALL.length}문항 가운데 ${ok}문항을 맞혔습니다.${S.xr ? ` 새로 나온 문제는 ${S.xr.toLocaleString()}문항 맞혔습니다.` : ''}${ms ? ` <a href="#retest">틀린 ${ms}문항 다시 풀기</a>` : ''}</div>
       <div class="wrap two"><section class="sec"><h2>영역별 진도</h2><ul class="areas">${AO.slice(1).concat('school').map(a => `<li><b>${AREA[a]}</b><span class="strip" role="img" aria-label="${ALL.filter(i => areaOf(i) === a).length}문항 가운데 ${ALL.filter(i => areaOf(i) === a && S.ok[i]).length}문항 맞힘">${ALL.filter(i => areaOf(i) === a).map(i => `<i class="${S.ok[i] ? 'on' : S.miss[i] ? 'no' : ''}"></i>`).join('')}</span></li>`).join('')}</ul>${wk.length ? `<h2 style="margin-top:36px">자주 틀리는 유형</h2><div class="chips">${wk.map(chip).join('')}</div>` : ''}</section>
       <section class="sec">${todo.length ? `<h2>지원 준비</h2><ul class="steps">${todo.map(stepLi).join('')}</ul><p><a href="#apply">지원 순서와 날짜 모두 보기</a></p>` : '<h2>지원 준비를 모두 마쳤습니다</h2><p><a href="#apply">지원 순서와 날짜 보기</a></p>'}</section></div>`;
@@ -208,12 +210,13 @@
 
   /* 계속 풀기: 멈출 때까지 새 문제를 낸다 */
   function more(key) {
-    const hard = key === 'weak' && weak(), types = !key || hard && !hard.length ? Object.keys(T) : hard ? hard : T[key] ? [key] : MAKE.of[key] || Object.keys(T).filter(t => T[t].area === key);
+    const all = Object.keys(T), own = key === 'weak' ? weak() : key === 'learned' ? learned() : null, types = !key || own && !own.length ? all : own || (T[key] ? [key] : MAKE.of[key] || all.filter(t => T[t].area === key));
+    const name = !key || own && !own.length ? '섞어서' : own ? DRILL[key].replace(' 풀기', '') : T[key] ? T[key].t : lesson[key] ? lesson[key].t : AREA[key];
     if (!types.length) return study();
     const ctx = { last: '', sig: [] }, tal = {}; let n = 0, right = 0, sec = 0;
-    main.innerHTML = `<div class="wrap page"><div class="read"><h1 tabindex="-1">${esc(!key ? '섞어서' : hard && hard.length ? '자주 틀리는 유형' : hard ? '섞어서' : T[key] ? T[key].t : lesson[key] ? lesson[key].t : AREA[key])} 계속 풀기</h1><p class="lead">멈출 때까지 문제가 나옵니다.${types.length > 1 ? ' 자주 틀리는 유형은 더 자주 나옵니다.' : ''}</p><div class="ebar"><span class="tl">아직 푼 문제가 없습니다</span><button class="btn stop">그만하기</button></div><section class="quiz bare" aria-label="연습 문제"></section></div></div>`;
+    main.innerHTML = `<div class="wrap page"><div class="read"><h1 tabindex="-1">${esc(name)} 계속 풀기</h1><p class="lead">멈출 때까지 문제가 나옵니다.${types.length > 1 ? ' 자주 틀리는 유형은 더 자주 나옵니다.' : ''}</p><div class="ebar"><span class="tl">아직 푼 문제가 없습니다</span><button class="btn stop">그만하기</button></div><section class="quiz bare" aria-label="연습 문제"></section></div></div>`;
     const box = $('.quiz');
-    const step = () => { const q = draw(types, ctx), t0 = Date.now(); one(box, q, newId(), `${n + 1}번째 문제`, good => { const t = tal[q.ty] = tal[q.ty] || [0, 0, 0], s = Math.min(180, (Date.now() - t0) / 1000); t[1]++; t[2] += s; sec += s; tally('m'); S.day.w = hard && hard.length ? 1 : 0; n++; if (good) { t[0]++; right++; } $('.tl').textContent = `${n}문제 중 ${right}문제 맞힘`; return ['다음 문제', step]; }); };
+    const step = () => { const q = draw(types, ctx), t0 = Date.now(); one(box, q, newId(), `${n + 1}번째 문제`, good => { const t = tal[q.ty] = tal[q.ty] || [0, 0, 0], s = Math.min(180, (Date.now() - t0) / 1000); t[1]++; t[2] += s; sec += s; tally('m'); S.day.w = own && own.length ? key : ''; n++; if (good) { t[0]++; right++; } $('.tl').textContent = `${n}문제 중 ${right}문제 맞힘`; return ['다음 문제', step]; }); };
     $('.stop').onclick = () => {
       if (!n) { location.hash = 'study'; return; }
       keys = null; $('.lead').remove(); $('.ebar').remove(); const l = Object.keys(tal).sort((a, b) => tal[a][0] / tal[a][1] - tal[b][0] / tal[b][1]);
