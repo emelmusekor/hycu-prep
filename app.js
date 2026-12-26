@@ -15,14 +15,15 @@
 
   const itemsOf = l => l.area === 'math' ? [0, 1, 2, 3].map(i => l.id + '#' + i) : BANK.filter(q => q.lesson === l.id).map(q => q.id);
   const examIds = n => BANK.filter(q => q.exam === n).sort((a, b) => AO.indexOf(a.area) - AO.indexOf(b.area)).map(q => q.id);
-  const ALL = [...LES.flatMap(itemsOf), ...examIds(1), ...examIds(2)];
+  const EX = { 3: '예상 문제', 1: '모의시험 1회', 2: '모의시험 2회' }, EO = [3, 1, 2];
+  const ALL = [...LES.flatMap(itemsOf), ...EO.flatMap(examIds)];
   const done = l => itemsOf(l).every(i => S.ok[i]);
   const missed = () => ALL.filter(i => S.miss[i] && byId[i]);
 
   /* 날짜 */
   const DL = new Date('2027-01-14T21:00:00+09:00'), OUT = new Date('2027-01-20T10:00:00+09:00');
   const kday = d => Math.floor((d.getTime() + 9 * 36e5) / 864e5);
-  const mdd = k => { const d = new Date(k * 864e5); return `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일`; };
+  const mdd = k => { const d = new Date(k * 864e5); return `${d.getUTCMonth() + 1}월\u00a0${d.getUTCDate()}일`; };
   function headline() {
     const now = new Date(), n = kday(DL) - kday(now);
     if (now >= OUT) return ['합격자 발표가 시작됐습니다', '입학 홈페이지에서 결과를 확인하세요'];
@@ -71,9 +72,10 @@
     }
     return `<svg viewBox="-3 -3 ${(R + C) * dx + 6} ${(R + C) * dy + top + 6}" role="img" aria-label="쌓은 블록. ${h.map((r, i) => `뒤에서 ${i + 1}째 줄 ${r.join(', ')}층`).join('. ')}"><g stroke="#1B2350" stroke-width="1.8" stroke-linejoin="round">${P.join('')}</g></svg>`;
   }
-  const fig = f => !f ? '' : `<div class="fig">${f.type === 'blocks' ? blocks(f.h) : `<table><tr>${f.head.map(x => `<th>${esc(x)}</th>`).join('')}</tr>${f.rows.map(r => `<tr>${r.map((x, i) => i ? `<td>${esc(x)}</td>` : `<th>${esc(x)}</th>`).join('')}</tr>`).join('')}</table>`}</div>`;
+  const pat = p => { const r = p.split('/'), n = r.length; return `<svg class="pat" viewBox="0 0 ${n * 10} ${n * 10}" aria-hidden="true"><rect width="100%" height="100%" fill="#fff"/>${r.map((x, y) => [...x].map((c, i) => `<rect x="${i * 10 + .5}" y="${y * 10 + .5}" width="9" height="9" fill="${c === '1' ? '#1B2350' : '#D3DBEE'}"/>`).join('')).join('')}</svg>`; };
+  const fig = f => !f ? '' : `<div class="fig">${f.type === 'blocks' ? blocks(f.h) : f.type === 'pat' ? pat(f.g) : `<table><tr>${f.head.map(x => `<th>${esc(x)}</th>`).join('')}</tr>${f.rows.map(r => `<tr>${r.map((x, i) => i ? `<td>${esc(x)}</td>` : `<th>${esc(x)}</th>`).join('')}</tr>`).join('')}</table>`}</div>`;
   const ask = q => `<p class="qt">${esc(q.q)}</p>${q.box ? `<div class="qbox">${esc(q.box)}</div>` : ''}${fig(q.fig)}`;
-  const label = (q, i) => (q.sw ? `<span class="sw"><i style="background:${q.sw[i][0]}"></i><i style="background:${q.sw[i][1]}"></i></span>` : '') + esc(q.c[i]);
+  const label = (q, i) => (q.sw ? `<span class="sw"><i style="background:${q.sw[i][0]}"></i><i style="background:${q.sw[i][1]}"></i></span>` : '') + (q.pat ? pat(q.pat[i]) + `<span class="vh">${esc(q.c[i])}</span>` : esc(q.c[i]));
   const shown = (q, p) => `<div class="chs">${q.c.map((_, i) => `<button class="ch${i === q.a ? ' right' : i === p ? ' wrong' : ''}" disabled><span class="n">${i + 1}</span><span class="x">${label(q, i)}</span>${i === q.a ? '<em>정답</em>' : i === p ? '<em>고른 답</em>' : ''}</button>`).join('')}</div>`;
 
   /* 한 문제씩 풀기 */
@@ -103,13 +105,13 @@
   const bindSteps = () => $$('[data-s]').forEach(c => c.onchange = () => { S.chk[c.dataset.s] = c.checked ? 1 : 0; save(); });
 
   function home() {
-    const [h, sub] = headline(), n = nextLesson(), ex = [1, 2].filter(k => !S.exam[k]), rest = LES.filter(l => !done(l)).length + ex.length;
+    const [h, sub] = headline(), n = nextLesson(), ex = EO.filter(k => !S.exam[k]), rest = LES.filter(l => !done(l)).length + ex.length;
     const ok = ALL.filter(i => S.ok[i]).length, ms = missed().length, open = new Date() < DL;
-    const cta = S.run ? `<a class="btn" href="#exam/${S.run.n}">풀던 모의시험 이어서 보기</a>` : n ? `<a class="btn" href="#study/${n.id}">‘${esc(n.t)}’ 공부하기</a>` : ex.length ? `<a class="btn" href="#exam/${ex[0]}">모의시험 ${ex[0]}회 보기</a>` : `<a class="btn" href="#essay">지원서 글 다듬기</a>`;
+    const cta = S.run ? `<a class="btn" href="#exam/${S.run.n}">풀던 시험 이어서 보기</a>` : n ? `<a class="btn" href="#study/${n.id}">‘${esc(n.t)}’ 공부하기</a>` : ex.length ? `<a class="btn" href="#exam/${ex[0]}">${EX[ex[0]]} 풀기</a>` : `<a class="btn" href="#essay">지원서 글 다듬기</a>`;
     const todo = STEPS.filter(s => !S.chk[s.id]).slice(0, 3);
     main.innerHTML = `<section class="hero"><div class="wrap"><div><h1 tabindex="-1">${h}</h1><p class="when">${sub}</p>${open && rest ? `<p class="pace">${pace(rest)}</p>` : ''}<div class="btns">${cta}</div></div><div class="waferbox">${wafer(true)}</div></div></section>
       <div class="wrap wcap">${ALL.length}문항 가운데 ${ok}문항을 맞혔습니다.${ms ? ` <a href="#retest">틀린 ${ms}문항 다시 풀기</a>` : ''}</div>
-      <section class="sec wrap"><h2>글이 70점, 시험이 30점입니다</h2><div class="bar"><a href="#essay"><b>70</b>자기소개서와 학업계획서</a><a href="#study"><b>30</b>학업수행검사</a></div><p class="lead read">둘을 더해 60점이 안 되면 모집 인원이 남아도 불합격입니다. 글은 학과 교수 두 명이 읽고 매긴 점수의 평균을 냅니다.</p></section>
+      <section class="sec wrap"><h2>글이 70점, 시험이 30점입니다</h2><div class="bar"><a href="#essay"><b>70</b>자기소개서와 학업계획서</a><a href="#study"><b>30</b>학업수행<wbr>검사</a></div><p class="lead read">둘을 더해 60점이 안 되면 모집 인원이 남아도 불합격입니다. 글은 학과 교수 두 명이 읽고 매긴 점수의 평균을 냅니다.</p></section>
       <div class="wrap two"><section class="sec">${todo.length ? `<h2>먼저 할 일</h2><ul class="steps">${todo.map(stepLi).join('')}</ul><p><a href="#apply">지원 순서와 날짜 모두 보기</a></p>` : '<h2>지원 준비를 모두 마쳤습니다</h2><p><a href="#apply">지원 순서와 날짜 보기</a></p>'}</section>
       <section class="sec"><h2>영역별 진도</h2><ul class="areas">${AO.slice(1).concat('school').map(a => `<li><b>${AREA[a]}</b><span class="strip" role="img" aria-label="${ALL.filter(i => areaOf(i) === a).length}문항 가운데 ${ALL.filter(i => areaOf(i) === a && S.ok[i]).length}문항 맞힘">${ALL.filter(i => areaOf(i) === a).map(i => `<i class="${S.ok[i] ? 'on' : S.miss[i] ? 'no' : ''}"></i>`).join('')}</span></li>`).join('')}</ul></section></div>`;
     bindSteps();
@@ -147,21 +149,21 @@
   let tick = null;
   const mmss = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   function examHome() {
-    main.innerHTML = `<div class="wrap page"><div class="read"><h1 tabindex="-1">모의시험</h1><p class="lead">실제 검사와 같이 34문항을 35분 동안 풉니다. 한 문항에 1분꼴이므로 막히면 넘어가고 끝에 다시 봅니다. 영역마다 몇 문항이 나오는지는 공개되어 있지 않아 다섯 영역을 섞었습니다.</p>
-      <ul class="lessons">${[1, 2].map(n => { const e = S.exam[n], ids = examIds(n), k = e ? ids.filter(i => e.ans[i] === byId[i].a).length : 0; return `<li><a href="#exam/${n}${e && !(S.run && S.run.n === n) ? '/result' : ''}"${e ? ' class="fin"' : ''}><span>모의시험 ${n}회</span><small>${S.run && S.run.n === n ? '푸는 중' : e ? `${ids.length}문항 중 ${k}` : '35분'}</small></a></li>`; }).join('')}</ul>
+    main.innerHTML = `<div class="wrap page"><div class="read"><h1 tabindex="-1">모의시험</h1><p class="lead">실제 검사와 같이 34문항을 35분 동안 풉니다. 한 문항에 1분꼴이므로 막히면 넘어가고 끝에 다시 봅니다. </p><p>예상 문제는 학교 맛보기에 나온 유형을 모두 넣고, 다른 사이버대가 공개한 견본의 유형을 더해 새로 만들었습니다. 실제 기출문제와 영역별 문항 수는 학교가 공개하지 않습니다.</p>
+      <ul class="lessons">${EO.map(n => { const e = S.exam[n], ids = examIds(n), k = e ? ids.filter(i => e.ans[i] === byId[i].a).length : 0; return `<li><a href="#exam/${n}${e && !(S.run && S.run.n === n) ? '/result' : ''}"${e ? ' class="fin"' : ''}><span>${EX[n]}</span><small>${S.run && S.run.n === n ? '푸는 중' : e ? `${ids.length}문항 중 ${k}` : '35분'}</small></a></li>`; }).join('')}</ul>
       <h2>학교가 공개한 맛보기 시험</h2><p>실제 시험과 같은 화면에서 14문항을 풀어 볼 수 있습니다. 화면에 익숙해지도록 시험 전에 한 번은 풀어 보세요.</p><div class="btns"><a class="btn ghost" href="${SITE}/user/comm/html/go_AG09.do" target="_blank" rel="noopener">학교 맛보기 시험 열기</a></div></div></div>`;
   }
   function exam(n) {
     const ids = examIds(n); if (!ids.length) return examHome();
     if (!S.run || S.run.n !== n) {
-      main.innerHTML = `<div class="wrap page"><div class="read"><h1 tabindex="-1">모의시험 ${n}회</h1><p class="lead">시작하면 35분이 흐릅니다. 창을 닫아도 시간은 계속 갑니다.</p>${S.run ? `<p>모의시험 ${S.run.n}회를 푸는 중입니다. 새로 시작하면 풀던 답은 지워집니다.</p>` : ''}<div class="btns"><button class="btn st">시작하기</button><a class="btn ghost" href="#exam">돌아가기</a></div></div></div>`;
+      main.innerHTML = `<div class="wrap page"><div class="read"><h1 tabindex="-1">${EX[n]}</h1><p class="lead">시작하면 35분이 흐릅니다. 창을 닫아도 시간은 계속 갑니다.</p>${S.run ? `<p>${EX[S.run.n]}를 푸는 중입니다. 새로 시작하면 풀던 답은 지워집니다.</p>` : ''}<div class="btns"><button class="btn st">시작하기</button><a class="btn ghost" href="#exam">돌아가기</a></div></div></div>`;
       $('.st').onclick = () => { S.run = { n, end: Date.now() + 35 * 6e4, ans: {}, p: 0 }; save(); exam(n); scrollTo(0, 0); };
       return;
     }
     const run = S.run, pages = Math.ceil(ids.length / 2);
     const finish = () => { clearInterval(tick); S.exam[n] = { ans: run.ans, used: Math.min(2100, Math.round((run.end - Date.now()) / -1000 + 2100)) }; ids.forEach(i => mark(i, run.ans[i] === byId[i].a)); S.run = null; save(); location.hash = `exam/${n}/result`; };
     if (Date.now() >= run.end) return finish();
-    main.innerHTML = `<div class="wrap"><h1 class="skip" tabindex="-1">모의시험 ${n}회</h1><div class="ebar"><span>모의시험 ${n}회</span><span class="tm" role="timer"></span></div><div class="examgrid"><div class="side"><div class="sheet" aria-label="답안표">${ids.map((_, i) => `<button data-i="${i}">${i + 1}</button>`).join('')}</div></div><div class="body"></div></div></div><dialog><p></p><div class="btns"><button class="btn no">계속 풀기</button><button class="btn ghost yes">제출하기</button></div></dialog>`;
+    main.innerHTML = `<div class="wrap"><h1 class="skip" tabindex="-1">${EX[n]}</h1><div class="ebar"><span>${EX[n]}</span><span class="tm" role="timer"></span></div><div class="examgrid"><div class="side"><div class="sheet" aria-label="답안표">${ids.map((_, i) => `<button data-i="${i}">${i + 1}</button>`).join('')}</div></div><div class="body"></div></div></div><dialog><p></p><div class="btns"><button class="btn no">계속 풀기</button><button class="btn ghost yes">제출하기</button></div></dialog>`;
     const body = $('.body'), dlg = $('dialog');
     const sheet = () => $$('.sheet button').forEach((b, i) => { b.className = (ids[i] in run.ans ? 'on' : '') + (Math.floor(i / 2) === run.p ? ' now' : ''); b.setAttribute('aria-label', `${i + 1}번 ${ids[i] in run.ans ? run.ans[ids[i]] + 1 + '번을 고름' : '안 풂'}`); });
     const page = () => {
@@ -180,7 +182,7 @@
   function result(n) {
     const e = S.exam[n]; if (!e) return exam(n);
     const ids = examIds(n), good = i => e.ans[i] === byId[i].a, k = ids.filter(good).length, bad = ids.filter(i => !good(i));
-    main.innerHTML = `<div class="wrap page"><div class="read"><h1 tabindex="-1">모의시험 ${n}회 결과</h1><p class="score">${ids.length}문항 가운데 ${k}문항을 맞혔습니다</p><p class="lead">걸린 시간은 ${Math.floor(e.used / 60)}분 ${e.used % 60}초입니다.</p>
+    main.innerHTML = `<div class="wrap page"><div class="read"><h1 tabindex="-1">${EX[n]} 결과</h1><p class="score">${ids.length}문항 가운데 ${k}문항을 맞혔습니다</p><p class="lead">걸린 시간은 ${Math.floor(e.used / 60)}분 ${e.used % 60}초입니다.</p>
       <table class="tbl"><thead><tr><th scope="col">영역</th><th scope="col">맞힌 문항</th></tr></thead><tbody>${AO.map(a => { const l = ids.filter(i => byId[i].area === a); return `<tr><td>${AREA[a]}</td><td>${l.length}문항 중 ${l.filter(good).length}</td></tr>`; }).join('')}</tbody></table>
       ${bad.length ? `<h2>틀린 문항</h2>${bad.map(i => { const q = byId[i]; return `<details class="rv"><summary>${ids.indexOf(i) + 1}번 ${esc(q.kind)}${i in e.ans ? '' : ' (안 풂)'}</summary><div class="in">${ask(q)}${shown(q, e.ans[i])}<div class="why"><p>${esc(q.why)}</p></div></div></details>`; }).join('')}` : ''}
       <div class="btns">${missed().length ? '<a class="btn" href="#retest">틀린 문제 다시 풀기</a>' : ''}<button class="btn ghost re">처음부터 다시 보기</button><a class="btn ghost" href="#exam">모의시험 목록</a></div></div></div>`;

@@ -26,13 +26,13 @@ button{font:inherit;color:inherit}
 .btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
 
 .hero{background:var(--room)}
-.hero .wrap{padding-top:18px}
+.hero .wrap{padding-top:18px;display:flow-root}
 .hero h1{font-size:clamp(33px,9.4vw,58px);line-height:1.14;letter-spacing:-.03em}
 .hero .when{margin:12px 0 0;font-size:18px;font-weight:500}
 .hero .pace{margin:18px 0 0}
 .waferbox{max-width:400px;margin:26px auto -84px}
 .waferbox svg{display:block;width:100%;height:auto}
-.wcap{max-width:400px;margin:100px auto 0;text-align:center;color:var(--sub);font-size:16px}
+.wcap{max-width:400px;margin:98px auto 0;text-align:center;color:var(--sub);font-size:16px}
 .wcap a{color:var(--ink);font-weight:700}
 .disc{fill:var(--wafer)}.d{fill:var(--die)}.e{fill:var(--rim)}.d.on{fill:var(--room)}.d.no{fill:#FF6B7C}
 .scan .d{animation:scan .5s both}
@@ -105,6 +105,9 @@ button.ch:not(:disabled):hover,label.ch:hover{border-color:var(--ink)}
 label.ch input{position:absolute;opacity:0;width:1px;height:1px}
 label.ch:has(input:checked){background:var(--ink);color:#fff;border-color:var(--ink)}
 label.ch:has(input:focus-visible){outline:3px solid var(--ink);outline-offset:3px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.pat{display:block;width:62px;height:62px}
+.fig svg.pat{width:104px;margin:0}
 .sw{display:inline-flex;margin-right:10px;vertical-align:middle}
 .sw i{width:30px;height:30px}
 .why{margin:16px 0 0;padding:14px 16px;border-left:6px solid var(--ink);background:#fff}
