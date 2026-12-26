@@ -92,10 +92,10 @@
   }
   /* 오늘 할 공부: 그날 처음 열 때 정하고 하루 동안 바꾸지 않는다 */
   function day() {
-    const k = today(), x = xday(), old = S.day && S.day.k === k ? S.day : null; if (old && old.x === x) return old;
+    const k = today(), x = xday(), old = S.day && S.day.k === k ? S.day : null; if (old && old.x === x && old.v === 2) return old; // v: 계획을 짜는 방식의 판. 바뀌면 오늘 것도 다시 짠다
     S.xd = iso(x); const left = x - k, c = old ? old.c : {}, fin = old ? old.l.filter(i => done(lesson[i])) : [], todo = LES.filter(l => !done(l)), cnt = LES.length - todo.length, last = Math.max(0, ...Object.values(S.exam).map(e => e.at ? kday(new Date(e.at)) : 0));
     const e = left > 0 && (!todo.length || (cnt > 7 || left < 6) && k - last > 2) || c.e ? 1 : 0;
-    S.day = { k, x, c, e, l: left > 0 ? [...fin, ...todo.map(l => l.id)].slice(0, Math.max(fin.length, perDay(todo.length + fin.length, left))) : fin, s: c.s || left === 1 || !S.sm && (cnt > 5 || left < 6) && (!e || !todo.length) ? 1 : 0, r: Math.min(20, missed().length) + (c.w || 0), n: left < 1 ? 0 : e ? (todo.length ? 0 : 10) : cnt < 6 ? 10 : 20 };
+    S.day = { v: 2, k, x, c, e, l: left > 0 ? [...fin, ...todo.map(l => l.id)].slice(0, Math.max(fin.length, perDay(todo.length + fin.length, left))) : fin, s: c.s || left === 1 || !S.sm && (cnt > 5 || left < 6) && (!e || !todo.length) ? 1 : 0, r: Math.min(20, missed().length) + (c.w || 0), n: left < 1 ? 0 : e ? (todo.length ? 0 : 10) : cnt < 6 ? 10 : 20 };
     save(); return S.day;
   }
   const learned = () => { const l = LES.filter(done); return (l.length ? l : day().l.map(i => lesson[i])).flatMap(l => MAKE.of[l.id] || []); };
