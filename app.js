@@ -104,7 +104,7 @@
   function tasks() { // [이름, 주소, 오른쪽 글, 마쳤는지, 분, 누르면 마친 것으로 볼 이름]
     const d = day(), c = d.c, left = d.x - d.k, L = [], of = (k, n) => `${Math.min(c[k] || 0, n)} / ${n}문제`, now = nextLesson() ? 'learned' : weak().length ? 'weak' : '', way = (c.m || 0) >= d.n && d.w in DRILL ? d.w : now;
     if (S.run) L.push(['풀던 시험 이어서 보기', `#exam/${S.run.n}`, '', false, 0]);
-    d.l.forEach(i => L.push([lesson[i].t, '#study/' + i, lesson[i].min + '분', done(lesson[i]), lesson[i].min]));
+    d.l.forEach(i => { const it = itemsOf(lesson[i]), k = it.filter(x => S.ok[x]).length; L.push([lesson[i].t, '#study/' + i, k ? `${k} / ${it.length}문제` : lesson[i].min + '분', done(lesson[i]), lesson[i].min]); });
     if (d.s && left >= 0) L.push(['학교 맛보기 시험 풀기', SITE + '/user/comm/html/go_AG09.do', '10분', c.s > 0, 10, 's']);
     if (d.e) L.push(['모의시험 한 번 보기', c.e ? '#exam' : `#exam/${nextExam()}`, '35분', c.e > 0, 35]);
     if (d.r) L.push(['틀린 문제 다시 풀기', '#retest', of('w', d.r), (c.w || 0) >= d.r || !missed().length, d.r]);
