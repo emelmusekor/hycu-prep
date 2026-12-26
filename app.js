@@ -149,9 +149,8 @@
   let tick = null;
   const mmss = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   function examHome() {
-    main.innerHTML = `<div class="wrap page"><div class="read"><h1 tabindex="-1">모의시험</h1><p class="lead">실제 검사와 같이 34문항을 35분 동안 풉니다. 한 문항에 1분꼴이므로 막히면 넘어가고 끝에 다시 봅니다. </p><p>예상 문제는 학교 맛보기에 나온 유형을 모두 넣고, 다른 사이버대가 공개한 견본의 유형을 더해 새로 만들었습니다. 실제 기출문제와 영역별 문항 수는 학교가 공개하지 않습니다.</p>
-      <ul class="lessons">${EO.map(n => { const e = S.exam[n], ids = examIds(n), k = e ? ids.filter(i => e.ans[i] === byId[i].a).length : 0; return `<li><a href="#exam/${n}${e && !(S.run && S.run.n === n) ? '/result' : ''}"${e ? ' class="fin"' : ''}><span>${EX[n]}</span><small>${S.run && S.run.n === n ? '푸는 중' : e ? `${ids.length}문항 중 ${k}` : '35분'}</small></a></li>`; }).join('')}</ul>
-      <h2>학교가 공개한 맛보기 시험</h2><p>실제 시험과 같은 화면에서 14문항을 풀어 볼 수 있습니다. 화면에 익숙해지도록 시험 전에 한 번은 풀어 보세요.</p><div class="btns"><a class="btn ghost" href="${SITE}/user/comm/html/go_AG09.do" target="_blank" rel="noopener">학교 맛보기 시험 열기</a></div></div></div>`;
+    main.innerHTML = `<div class="wrap page"><div class="read"><h1 tabindex="-1">모의시험</h1><h2>학교가 공개한 기출문제</h2><p>학교가 기출문제로 만든 맛보기 시험입니다. 실제 시험과 같은 화면에서 14문항을 10분 동안 풉니다.</p><div class="btns"><a class="btn ghost" href="${SITE}/user/comm/html/go_AG09.do" target="_blank" rel="noopener">학교 맛보기 시험 열기</a></div><h2>예상 문제와 모의시험</h2><p>실제 검사와 같이 34문항을 35분 동안 풉니다. 한 문항에 1분꼴이므로 막히면 넘어가고 끝에 다시 봅니다.</p><p>예상 문제는 학교 기출문제에 나온 유형을 모두 넣고, 다른 사이버대가 공개한 견본의 유형을 더해 새로 만들었습니다. 영역마다 몇 문항이 나오는지는 공개되어 있지 않습니다.</p>
+      <ul class="lessons">${EO.map(n => { const e = S.exam[n], ids = examIds(n), k = e ? ids.filter(i => e.ans[i] === byId[i].a).length : 0; return `<li><a href="#exam/${n}${e && !(S.run && S.run.n === n) ? '/result' : ''}"${e ? ' class="fin"' : ''}><span>${EX[n]}</span><small>${S.run && S.run.n === n ? '푸는 중' : e ? `${ids.length}문항 중 ${k}` : '35분'}</small></a></li>`; }).join('')}</ul></div></div>`;
   }
   function exam(n) {
     const ids = examIds(n); if (!ids.length) return examHome();
