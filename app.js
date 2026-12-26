@@ -12,7 +12,7 @@
   /* 기록은 이 기기에만 남는다. 새로 만든 시험지와 거기서 틀린 문제는 커서 따로 저장한다 */
   const KEY = 'hycu-prep-v1', KEY2 = 'hycu-prep-more-v1';
   const load = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch (e) { return {}; } }, put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
-  const S = Object.assign({ ok: {}, miss: {}, chk: {}, essay: {}, mat: {}, exam: {}, run: null, k: {}, seen: {}, slot: {}, xr: 0 }, load(KEY)), X = Object.assign({ gen: {}, mq: {} }, load(KEY2));
+  const S = Object.assign({ ok: {}, miss: {}, chk: {}, essay: {}, mat: {}, exam: {}, run: null, k: {}, seen: {}, slot: {}, xr: 0, xd: '', day: null, sm: 0 }, load(KEY)), X = Object.assign({ gen: {}, mq: {} }, load(KEY2));
   let dirty = false, serial = 0;
   const gens = () => Object.keys(X.gen).map(Number).sort((a, b) => a - b), drop = left => { const g = gens().filter(n => S.exam[n]); if (g.length <= left) return false; delete X.gen[g[0]]; return true; };
   const save = () => { put(KEY, S); if (dirty) { while (drop(30)); while (!put(KEY2, X) && drop(3)); dirty = false; } };
@@ -34,7 +34,7 @@
   const typeOf = q => q.ty || TY[q.kind] || (q.area === 'school' ? 'SCHOOL' : ''), rate = t => { const r = S.k[t] || ''; return r ? r.replace(/0/g, '').length / r.length : 1; };
   const weak = () => Object.keys(T).filter(t => (S.k[t] || '').length > 3 && rate(t) < .7).sort((a, b) => rate(a) - rate(b));
   function mark(id, right, q, solved = true) {
-    const t = typeOf(q); if (t && solved) S.k[t] = ((S.k[t] || '') + (right ? 1 : 0)).slice(-10);
+    const t = typeOf(q); if (solved) tally('q'); if (t && solved) S.k[t] = ((S.k[t] || '') + (right ? 1 : 0)).slice(-10);
     if (right) { if (CORE.has(id)) S.ok[id] = 1; else S.xr++; delete S.miss[id]; if (X.mq[id]) { delete X.mq[id]; dirty = true; } return; }
     if (CORE.has(id) && byId[id]) { S.miss[id] = 1; delete S.ok[id]; return; }
     const k = CORE.has(id) ? newId() : id, l = Object.keys(X.mq); X.mq[k] = byId[k] = q; dirty = true; if (l.length > 200) delete X.mq[l[0]];
@@ -71,17 +71,45 @@
   const DL = new Date('2027-01-14T21:00:00+09:00'), OUT = new Date('2027-01-20T10:00:00+09:00');
   const kday = d => Math.floor((d.getTime() + 9 * 36e5) / 864e5);
   const mdd = k => { const d = new Date(k * 864e5); return `${d.getUTCMonth() + 1}월\u00a0${d.getUTCDate()}일`; };
+  const today = () => kday(new Date()), WD = k => '일월화수목금토'[new Date(k * 864e5).getUTCDay()], iso = k => new Date(k * 864e5).toISOString().slice(0, 10);
+  const xday = () => { const d = Math.floor(Date.parse(S.xd) / 864e5), sun = kday(new Date('2027-01-10T12:00:00+09:00')), last = kday(DL); return Math.min(last, d || (today() <= sun ? sun : last)); };
   function headline() {
-    const now = new Date(), n = kday(DL) - kday(now);
-    if (now >= OUT) return ['합격자 발표가 시작됐습니다', '입학 홈페이지에서 결과를 확인하세요'];
-    if (now >= DL) return ['지원 접수가 끝났습니다', '합격자 발표는 2027년 1월 20일(수) 오전 10시입니다'];
-    if (n === 0) return ['오늘 밤 9시에 접수가 끝납니다', '서류까지 모두 냈는지 확인하세요'];
-    return [`접수 마감까지 ${n}일 남았습니다`, '2027년 1월 14일(목) 밤 9시'];
+    const now = new Date(), x = xday() - today();
+    if (now >= OUT) return ['합격자 발표가 시작됐습니다', '입학 홈페이지에서 결과를 확인하세요.'];
+    if (now >= DL) return ['지원 접수가 끝났습니다', '합격자 발표는 2027년 1월 20일(수) 오전 10시입니다.'];
+    if (S.chk.s5) return ['시험을 마쳤습니다', '서류까지 모두 냈는지 확인하세요. 합격자 발표는 2027년 1월 20일(수) 오전 10시입니다.'];
+    if (x < 0) return ['시험 볼 날이 지났습니다', '아직 보지 않았다면 날짜를 다시 고릅니다. 접수는 1월 14일(목) 밤 9시에 끝납니다.'];
+    if (x === 0) return ['오늘 시험을 봅니다', today() === kday(DL) ? '접수가 밤 9시에 끝납니다. 그 전에 시험과 서류를 모두 마칩니다.' : '조용한 곳에서 안정된 인터넷에 연결하고 봅니다.'];
+    return [`시험까지 ${x}일 남았습니다`, '지원서를 낸 뒤 1월 14일(목) 밤 9시 전까지, 원하는 때에 한 번 봅니다.'];
   }
-  function pace(rest) {
-    const today = kday(new Date()), room = Math.max(1, kday(DL) - 3 - today), per = Math.max(1, Math.ceil(rest / room));
-    const w = ['', '하나', '두 개', '세 개', '네 개', '다섯 개'][per] || per + '개';
-    return `남은 공부는 ${rest}개입니다. 하루에 ${w}씩 하면 ${mdd(today + Math.ceil(rest / per) - 1)}에 끝납니다.`;
+  const COUNT = ['', '한', '두', '세', '네', '다섯'];
+  const perDay = (n, left) => Math.min(n, 5, Math.max(2, Math.ceil(n / Math.max(1, left - 4)))); // 시험 나흘 전까지 단원을 마친다
+  function pace() {
+    const l = day().l, n = LES.filter(l => !done(l)).length, rest = n - l.filter(i => !done(lesson[i])).length, end = today() + Math.ceil(rest / Math.max(1, l.length)), left = xday() - today();
+    if (left === 1) return '내일 시험을 봅니다. 아래 공부를 마치고 일찍 쉽니다.';
+    if (!n) return '단원을 모두 마쳤습니다. 이제 날마다 모의시험을 한 번 보고 틀린 문제를 다시 풉니다.';
+    return `남은 단원은 ${n}개입니다. ` + (!rest ? '오늘 마치면 내일부터는 날마다 모의시험을 봅니다.' : rest <= l.length && end < xday() - 1 ? '내일이면 모두 마치고, 그 뒤로는 날마다 모의시험을 봅니다.' : end < xday() - 1 ? `하루에 ${COUNT[l.length]} 단원씩 하면 ${mdd(end)}에 끝나고, 그 뒤로는 날마다 모의시험을 봅니다.` : '모의시험에서 많이 틀린 영역부터 봅니다.');
+  }
+  /* 오늘 할 공부: 그날 처음 열 때 정하고 하루 동안 바꾸지 않는다 */
+  function day() {
+    const k = today(), x = xday(), old = S.day && S.day.k === k ? S.day : null; if (old && old.x === x) return old;
+    S.xd = iso(x); const left = x - k, c = old ? old.c : {}, fin = old ? old.l.filter(i => done(lesson[i])) : [], todo = LES.filter(l => !done(l)), last = Math.max(0, ...Object.values(S.exam).map(e => e.at ? kday(new Date(e.at)) : 0));
+    const e = left > 0 && (!todo.length || LES.length - todo.length > 5 && k - last > 2) || c.e ? 1 : 0;
+    S.day = { k, x, c, e, l: left > 0 ? [...fin, ...todo.map(l => l.id)].slice(0, Math.max(fin.length, perDay(todo.length + fin.length, left))) : fin, s: !S.sm || left === 1 || c.s ? 1 : 0, r: Math.min(20, missed().length) + (c.w || 0), n: left < 1 ? 0 : !e ? 20 : todo.length ? 0 : 10 };
+    save(); return S.day;
+  }
+  const tally = k => { const c = day().c; c[k] = (c[k] || 0) + 1; };
+  function tasks() { // [이름, 주소, 오른쪽 글, 마쳤는지, 분, 누르면 마친 것으로 볼 이름]
+    const d = day(), c = d.c, left = d.x - d.k, L = [], of = (k, n) => `${Math.min(c[k] || 0, n)} / ${n}문제`, hard = (c.m || 0) >= d.n ? d.w : weak().length;
+    if (S.run) L.push(['풀던 시험 이어서 보기', `#exam/${S.run.n}`, '', false, 0]);
+    d.l.forEach(i => L.push([lesson[i].t, '#study/' + i, lesson[i].min + '분', done(lesson[i]), lesson[i].min]));
+    if (d.s && left >= 0) L.push(['학교 맛보기 시험 풀기', SITE + '/user/comm/html/go_AG09.do', '10분', c.s > 0, 10, 's']);
+    if (d.e) L.push(['모의시험 한 번 보기', c.e ? '#exam' : `#exam/${nextExam()}`, '35분', c.e > 0, 35]);
+    if (d.r) L.push(['틀린 문제 다시 풀기', '#retest', of('w', d.r), (c.w || 0) >= d.r || !missed().length, d.r]);
+    if (d.n) L.push([hard ? '자주 틀리는 유형 풀기' : '섞어서 풀기', hard ? '#more/weak' : '#more', of('m', d.n), (c.m || 0) >= d.n, d.n]);
+    if (left === 0 || left === 1) L.push(['학교의 교육이념과 목표 한 번 더 읽기', '#study/H1', '5분', c.h > 0, 5, 'h']);
+    if (left === 0) L.push(['시험 보는 날 지킬 것 읽기', '#apply', '2분', c.a > 0, 2, 'a']);
+    return L;
   }
 
   /* 웨이퍼 지도: 맞힌 문항만큼 칩이 켜진다 */
@@ -133,7 +161,7 @@
   function one(box, q, id, count, after) {
     box.innerHTML = `<div class="qhead"><span>${esc(q.kind || '')}</span><span>${count}</span></div>${ask(q)}<div class="chs">${q.c.map((_, k) => `<button class="ch" data-k="${k}"><span class="n">${k + 1}</span><span class="x">${label(q, k)}</span></button>`).join('')}</div><div aria-live="polite" class="res"></div>`;
     const answer = p => {
-      const good = p === q.a; keys = null; mark(id, good, q); save(); const [t, go] = after(good);
+      const good = p === q.a; keys = null; mark(id, good, q); const [t, go] = after(good); save();
       $('.chs', box).outerHTML = shown(q, p);
       $('.res', box).innerHTML = `${because(q, p, good ? '맞았습니다' : `정답은 ${q.a + 1}번입니다`)}<div class="btns"><button class="btn go">${t}</button></div>`;
       const g = $('.go', box); g.focus({ preventScroll: true }); g.onclick = () => { go(); box.scrollIntoView({ block: 'start' }); };
@@ -141,9 +169,9 @@
     $$('.ch', box).forEach(b => b.onclick = () => answer(+b.dataset.k));
     keys = k => { const b = $$('.ch', box)[k]; if (b && !b.disabled) answer(k); };
   }
-  function quiz(box, qs, ids, end) {
+  function quiz(box, qs, ids, end, key) {
     let i = 0, right = 0;
-    const show = () => one(box, qs[i], ids[i], `${i + 1} / ${qs.length}`, good => { if (good) right++; i++; return i < qs.length ? ['다음 문제', show] : ['결과 보기', () => end(right, qs.length)]; });
+    const show = () => one(box, qs[i], ids[i], `${i + 1} / ${qs.length}`, good => { if (good) right++; if (key) tally(key); i++; return i < qs.length ? ['다음 문제', show] : ['결과 보기', () => end(right, qs.length)]; });
     show();
   }
   document.addEventListener('keydown', e => { if (keys && e.key >= '1' && e.key <= '5' && !/TEXTAREA|INPUT/.test(e.target.tagName) && !e.ctrlKey && !e.metaKey && !e.altKey) keys(+e.key - 1); });
@@ -151,21 +179,23 @@
   /* 화면 */
   const nextLesson = () => LES.find(l => !done(l));
   const stepLi = s => `<li><label><input type="checkbox" data-s="${s.id}"${S.chk[s.id] ? ' checked' : ''}><span>${esc(s.t)}</span></label><p>${esc(s.d)}</p></li>`;
-  const bindSteps = () => $$('[data-s]').forEach(c => c.onchange = () => { S.chk[c.dataset.s] = c.checked ? 1 : 0; save(); });
+  const bindSteps = () => $$('[data-s]').forEach(c => c.onchange = () => { S.chk[c.dataset.s] = c.checked ? 1 : 0; save(); if (c.dataset.s === 's5' && $('.hero')) home(); });
 
-  const chars = id => [...ESSAY.find(d => d.id === id).qs.map((_, i) => (S.essay[id + i] || '').trim()).filter(Boolean).join('\n')].length;
+  const say = s => s < 60 ? `${s}초` : `${Math.floor(s / 60)}분${s % 60 ? ` ${s % 60}초` : ''}`;
   function home() {
-    const [h, sub] = headline(), n = nextLesson(), ex = EO.filter(k => !S.exam[k]), wk = weak().slice(0, 4), rest = LES.filter(l => !done(l)).length + ex.length;
-    const ok = ALL.filter(i => S.ok[i]).length, ms = missed().length, open = new Date() < DL;
-    const cta = S.run ? `<a class="btn" href="#exam/${S.run.n}">풀던 시험 이어서 보기</a>` : n ? `<a class="btn" href="#study/${n.id}">‘${esc(n.t)}’ 공부하기</a>` : `<a class="btn" href="#exam/${nextExam()}">${exName(nextExam())} 풀기</a>`;
-    const wi = chars('intro'), wp = chars('plan'), wd = wi < 700 ? 'intro' : wp < 700 ? 'plan' : ''; // 덜 쓴 글부터 권한다
-    const todo = STEPS.filter(s => !S.chk[s.id]).slice(0, 3);
-    main.innerHTML = `<section class="hero"><div class="wrap"><div><h1 tabindex="-1">${h}</h1><p class="when">${sub}</p>${open && rest ? `<p class="pace">${pace(rest)}</p>` : ''}<div class="btns">${cta}<a class="btn ghost" href="#more">섞어서 계속 풀기</a></div></div><div class="waferbox">${wafer(true)}</div></div></section>
+    const [h, sub] = headline(), open = new Date() < DL && !S.chk.s5, left = xday() - today(), L = open && left >= 0 ? tasks() : [], next = L.find(t => !t[3]), min = L.reduce((n, t) => n + (t[3] ? 0 : t[4]), 0), wk = weak().slice(0, 4);
+    const ok = ALL.filter(i => S.ok[i]).length, ms = missed().length, todo = STEPS.filter(s => !S.chk[s.id]).slice(0, 3), q = (S.day && S.day.k === today() && S.day.c.q) || 0;
+    const ext = t => t[5] === 's' ? ' target="_blank" rel="noopener"' : '', kk = t => t[5] ? ` data-c="${t[5]}"` : '';
+    const cta = !open ? '<a class="btn" href="#apply">서류와 날짜 보기</a>' : left < 0 ? '<button class="btn did">시험을 봤습니다</button>' : next ? `<a class="btn" href="${next[1]}"${ext(next)}${kk(next)}>${/^#study\/(?!H1$)/.test(next[1]) ? `‘${esc(next[0])}’ 공부하기` : esc(next[0])}</a>` : '<a class="btn" href="#more">섞어서 계속 풀기</a>';
+    main.innerHTML = `<section class="hero"><div class="wrap"><div><h1 tabindex="-1">${h}</h1>${open ? `<p class="when"><label for="xd">시험 볼 날</label><input type="date" id="xd" min="${iso(today())}" max="${iso(kday(DL))}" value="${iso(xday())}"><span>${WD(xday())}요일</span></p>` : ''}<p class="pace">${sub}${open && left > 0 ? ' ' + pace() : ''}</p>
+      ${L.length ? `<section class="today"><h2>오늘 할 공부</h2><ul>${L.map(t => `<li><a href="${t[1]}"${t[3] ? ' class="fin"' : ''}${ext(t)}${kk(t)}><i></i><span>${esc(t[0])}</span><small>${t[3] ? '마침' : t[2]}</small></a></li>`).join('')}</ul><p>${next ? `모두 하면 ${min}분쯤 걸립니다.` : '오늘 할 공부를 마쳤습니다.'}${q ? ` 오늘 ${q}문제를 풀었습니다.` : ''}</p></section>` : ''}<div class="btns">${cta}${!open || left < 0 ? '' : left === 0 ? `<a class="btn ghost" href="${SITE}/user/nwAdms/go/samsung/index.do" target="_blank" rel="noopener">학교 지원 화면 열기</a><button class="btn ghost did">시험을 봤습니다</button>` : next ? '<a class="btn ghost" href="#more">섞어서 계속 풀기</a>' : ''}</div></div><div class="waferbox">${wafer(true)}</div></div></section>
       <div class="wrap wcap">${ALL.length}문항 가운데 ${ok}문항을 맞혔습니다.${S.xr ? ` 새로 나온 문제는 ${S.xr.toLocaleString()}문항 맞혔습니다.` : ''}${ms ? ` <a href="#retest">틀린 ${ms}문항 다시 풀기</a>` : ''}</div>
-      <section class="sec wrap"><h2>글이 70점, 시험이 30점입니다</h2><div class="bar"><a href="#essay"><b>70</b>자기소개서와 학업계획서</a><a href="#study"><b>30</b>학업수행<wbr>검사</a></div><p class="lead read">둘을 더해 60점이 안 되면 모집 인원이 남아도 불합격입니다. 글은 학과 교수 두 명이 읽고 매긴 점수의 평균을 냅니다.${wi + wp ? ` 지금까지 자기소개서 ${wi.toLocaleString()}자, 학업계획서 ${wp.toLocaleString()}자를 썼습니다.` : ''}</p><div class="btns"><a class="btn" href="#essay/${wd || 'intro'}">${wd ? (wd === 'intro' ? '자기소개서' : '학업계획서') + ((wd === 'intro' ? wi : wp) ? ' 이어 쓰기' : ' 쓰기') : '지원서 글 다듬기'}</a></div></section>
-      <div class="wrap two"><section class="sec">${todo.length ? `<h2>먼저 할 일</h2><ul class="steps">${todo.map(stepLi).join('')}</ul><p><a href="#apply">지원 순서와 날짜 모두 보기</a></p>` : '<h2>지원 준비를 모두 마쳤습니다</h2><p><a href="#apply">지원 순서와 날짜 보기</a></p>'}</section>
-      <section class="sec"><h2>영역별 진도</h2><ul class="areas">${AO.slice(1).concat('school').map(a => `<li><b>${AREA[a]}</b><span class="strip" role="img" aria-label="${ALL.filter(i => areaOf(i) === a).length}문항 가운데 ${ALL.filter(i => areaOf(i) === a && S.ok[i]).length}문항 맞힘">${ALL.filter(i => areaOf(i) === a).map(i => `<i class="${S.ok[i] ? 'on' : S.miss[i] ? 'no' : ''}"></i>`).join('')}</span></li>`).join('')}</ul>${wk.length ? `<h2 style="margin-top:36px">자주 틀리는 유형</h2><div class="chips">${wk.map(chip).join('')}</div>` : ''}</section></div>`;
-    bindSteps();
+      <div class="wrap two"><section class="sec"><h2>영역별 진도</h2><ul class="areas">${AO.slice(1).concat('school').map(a => `<li><b>${AREA[a]}</b><span class="strip" role="img" aria-label="${ALL.filter(i => areaOf(i) === a).length}문항 가운데 ${ALL.filter(i => areaOf(i) === a && S.ok[i]).length}문항 맞힘">${ALL.filter(i => areaOf(i) === a).map(i => `<i class="${S.ok[i] ? 'on' : S.miss[i] ? 'no' : ''}"></i>`).join('')}</span></li>`).join('')}</ul>${wk.length ? `<h2 style="margin-top:36px">자주 틀리는 유형</h2><div class="chips">${wk.map(chip).join('')}</div>` : ''}</section>
+      <section class="sec">${todo.length ? `<h2>지원 준비</h2><ul class="steps">${todo.map(stepLi).join('')}</ul><p><a href="#apply">지원 순서와 날짜 모두 보기</a></p>` : '<h2>지원 준비를 모두 마쳤습니다</h2><p><a href="#apply">지원 순서와 날짜 보기</a></p>'}</section></div>`;
+    bindSteps(); const xd = $('#xd'), did = $('.did');
+    if (xd) xd.onchange = () => { if (!xd.value || xd.value < xd.min || xd.value > xd.max) { xd.value = iso(xday()); return; } S.xd = xd.value; day(); save(); home(); $('#xd').focus({ preventScroll: true }); };
+    if (did) did.onclick = () => { S.chk.s5 = 1; save(); home(); scrollTo(0, 0); };
+    $$('[data-c]').forEach(x => x.onclick = () => { if (x.dataset.c === 's') S.sm = 1; tally(x.dataset.c); save(); if (x.target) setTimeout(() => $('.today') && home(), 400); });
   }
   const chip = t => `<a href="#more/${t}"${(S.k[t] || '').length > 3 && rate(t) < .7 ? ' class="weak"' : ''}>${esc(T[t].t)}</a>`;
   const areaOf = i => byId[i] ? byId[i].area : 'math';
@@ -178,16 +208,16 @@
 
   /* 계속 풀기: 멈출 때까지 새 문제를 낸다 */
   function more(key) {
-    const types = !key ? Object.keys(T) : T[key] ? [key] : MAKE.of[key] || Object.keys(T).filter(t => T[t].area === key);
+    const hard = key === 'weak' && weak(), types = !key || hard && !hard.length ? Object.keys(T) : hard ? hard : T[key] ? [key] : MAKE.of[key] || Object.keys(T).filter(t => T[t].area === key);
     if (!types.length) return study();
-    const ctx = { last: '', sig: [] }, tal = {}; let n = 0, right = 0;
-    main.innerHTML = `<div class="wrap page"><div class="read"><h1 tabindex="-1">${esc(!key ? '섞어서' : T[key] ? T[key].t : lesson[key] ? lesson[key].t : AREA[key])} 계속 풀기</h1><p class="lead">멈출 때까지 문제가 나옵니다.${types.length > 1 ? ' 자주 틀리는 유형은 더 자주 나옵니다.' : ''}</p><div class="ebar"><span class="tl">아직 푼 문제가 없습니다</span><button class="btn stop">그만하기</button></div><section class="quiz bare" aria-label="연습 문제"></section></div></div>`;
+    const ctx = { last: '', sig: [] }, tal = {}; let n = 0, right = 0, sec = 0;
+    main.innerHTML = `<div class="wrap page"><div class="read"><h1 tabindex="-1">${esc(!key ? '섞어서' : hard && hard.length ? '자주 틀리는 유형' : hard ? '섞어서' : T[key] ? T[key].t : lesson[key] ? lesson[key].t : AREA[key])} 계속 풀기</h1><p class="lead">멈출 때까지 문제가 나옵니다.${types.length > 1 ? ' 자주 틀리는 유형은 더 자주 나옵니다.' : ''}</p><div class="ebar"><span class="tl">아직 푼 문제가 없습니다</span><button class="btn stop">그만하기</button></div><section class="quiz bare" aria-label="연습 문제"></section></div></div>`;
     const box = $('.quiz');
-    const step = () => { const q = draw(types, ctx); one(box, q, newId(), `${n + 1}번째 문제`, good => { const t = tal[q.ty] = tal[q.ty] || [0, 0]; t[1]++; n++; if (good) { t[0]++; right++; } $('.tl').textContent = `${n}문제 중 ${right}문제 맞힘`; return ['다음 문제', step]; }); };
+    const step = () => { const q = draw(types, ctx), t0 = Date.now(); one(box, q, newId(), `${n + 1}번째 문제`, good => { const t = tal[q.ty] = tal[q.ty] || [0, 0, 0], s = Math.min(180, (Date.now() - t0) / 1000); t[1]++; t[2] += s; sec += s; tally('m'); S.day.w = hard && hard.length ? 1 : 0; n++; if (good) { t[0]++; right++; } $('.tl').textContent = `${n}문제 중 ${right}문제 맞힘`; return ['다음 문제', step]; }); };
     $('.stop').onclick = () => {
       if (!n) { location.hash = 'study'; return; }
       keys = null; $('.lead').remove(); $('.ebar').remove(); const l = Object.keys(tal).sort((a, b) => tal[a][0] / tal[a][1] - tal[b][0] / tal[b][1]);
-      box.innerHTML = `<p class="score">${n}문제 가운데 ${right}문제를 맞혔습니다</p>${l.length > 1 ? `<table class="tbl" style="margin-top:20px"><thead><tr><th scope="col">유형</th><th scope="col">맞힌 문제</th></tr></thead><tbody>${l.map(t => `<tr><td><a href="#more/${t}">${esc(T[t].t)}</a></td><td>${tal[t][1]}문제 중 ${tal[t][0]}</td></tr>`).join('')}</tbody></table>` : ''}<div class="btns"><button class="btn on">계속 풀기</button>${missed().length ? '<a class="btn ghost" href="#retest">틀린 문제 다시 풀기</a>' : ''}<a class="btn ghost" href="#study">공부 목록</a></div>`;
+      box.innerHTML = `<p class="score">${n}문제 가운데 ${right}문제를 맞혔습니다</p><p>한 문제에 평균 ${say(Math.round(sec / n))}가 걸렸습니다. 시험에서는 한 문항에 1분쯤 쓸 수 있습니다.</p>${l.length > 1 ? `<table class="tbl" style="margin-top:20px"><thead><tr><th scope="col">유형</th><th scope="col">맞힌 문제</th><th scope="col">평균 시간</th></tr></thead><tbody>${l.map(t => `<tr><td><a href="#more/${t}">${esc(T[t].t)}</a></td><td>${tal[t][1]}문제 중 ${tal[t][0]}</td><td>${say(Math.round(tal[t][2] / tal[t][1]))}</td></tr>`).join('')}</tbody></table>` : ''}<div class="btns"><button class="btn on">계속 풀기</button>${missed().length ? '<a class="btn ghost" href="#retest">틀린 문제 다시 풀기</a>' : ''}<a class="btn ghost" href="#study">공부 목록</a></div>`;
       $('.on', box).onclick = () => render(); scrollTo(0, 0); $('h1').focus({ preventScroll: true });
     };
     step();
@@ -211,7 +241,7 @@
   function retest() {
     const all = missed(), ids = all.slice(0, 20);
     main.innerHTML = `<div class="wrap page"><div class="read"><h1 tabindex="-1">틀린 문제 다시 풀기</h1>${all.length > 20 ? `<p class="lead">틀린 문제가 ${all.length}개 있습니다. 먼저 틀린 것부터 스무 개를 풉니다.</p>` : ''}${ids.length ? '<section class="quiz" style="margin-top:20px"></section>' : '<p>지금은 다시 풀 문제가 없습니다.</p><div class="btns"><a class="btn" href="#study">공부하기</a></div>'}</div></div>`;
-    if (ids.length) quiz($('.quiz'), ids.map(i => byId[i]), ids, (r, n) => { $('.quiz').innerHTML = `<p class="score">${n}문제 가운데 ${r}문제를 맞혔습니다</p><div class="btns">${missed().length ? '<button class="btn again">남은 문제 다시 풀기</button>' : ''}<a class="btn ghost" href="#">홈으로</a></div>`; const a = $('.again'); if (a) a.onclick = retest; });
+    if (ids.length) quiz($('.quiz'), ids.map(i => byId[i]), ids, (r, n) => { $('.quiz').innerHTML = `<p class="score">${n}문제 가운데 ${r}문제를 맞혔습니다</p><div class="btns">${missed().length ? '<button class="btn again">남은 문제 다시 풀기</button>' : ''}<a class="btn ghost" href="#">홈으로</a></div>`; const a = $('.again'); if (a) a.onclick = retest; }, 'w');
   }
 
   /* 모의시험 */
@@ -220,9 +250,10 @@
   function examHome() {
     const go = S.run ? S.run.n : nextExam(), old = Object.keys(S.exam).map(Number).filter(n => !(S.run && S.run.n === n)).sort((a, b) => (S.exam[b].at || 0) - (S.exam[a].at || 0) || EO.indexOf(b) - EO.indexOf(a)), rest = EO.filter(n => !S.exam[n] && n !== go);
     const row = n => `<li>${idsOf(n).length ? `<a class="fin" href="#exam/${n}/result">` : '<a class="fin">'}<span>${exName(n)}</span><small>34문항 중 ${got(n)}</small></a></li>`;
-    main.innerHTML = `<div class="wrap page"><div class="read"><h1 tabindex="-1">모의시험</h1><p class="lead">실제 검사와 같이 34문항을 35분 동안 풉니다. 한 문항에 1분꼴이므로 막히면 넘어가고 끝에 다시 봅니다.</p><p class="lead">시험을 볼 때마다 문제가 새로 나옵니다. 원하는 만큼 계속 볼 수 있습니다.</p><div class="btns"><a class="btn" href="#exam/${go}">${S.run ? '풀던 시험 이어서 보기' : `${exName(go)} 풀기`}</a></div>
+    main.innerHTML = `<div class="wrap page"><div class="read"><h1 tabindex="-1">모의시험</h1><p class="lead">실제 검사와 같이 34문항을 35분 동안 풉니다. 시험을 볼 때마다 문제가 새로 나오고, 원하는 만큼 계속 볼 수 있습니다.</p><div class="btns"><a class="btn" href="#exam/${go}">${S.run ? '풀던 시험 이어서 보기' : `${exName(go)} 풀기`}</a></div>
       ${old.length ? `<h2>본 시험</h2><ul class="lessons">${old.slice(0, 10).map(row).join('')}</ul>${old.length > 10 ? '<div class="btns" style="margin:-14px 0 34px"><button class="btn ghost all">지난 시험 모두 보기</button></div>' : ''}` : ''}
       ${rest.length ? `<h2>다음에 볼 시험</h2><ul class="lessons">${rest.map(n => `<li><a href="#exam/${n}"><span>${exName(n)}</span><small>35분</small></a></li>`).join('')}</ul>` : ''}
+      <h2>35분 쓰는 법</h2><ul class="facts" style="margin-bottom:34px"><li>언어, 사이버윤리, 컴퓨터 문항은 40초 안에 답하고, 아낀 시간을 계산 문제에 씁니다.</li><li>1분이 지나도 방법이 떠오르지 않으면 하나를 골라 두고 다음 문항으로 갑니다. 학교 맛보기 시험에도 앞 문항으로 돌아가는 단추가 있습니다.</li><li>5분이 남으면 안 푼 문항부터 모두 답을 고릅니다. 학교 안내에 틀린 답을 감점한다는 말은 없습니다.</li><li>총점이 같으면 검사 점수가 높은 사람이 먼저 합격합니다.</li></ul>
       <h2>학교가 공개한 기출문제</h2><p>학교가 기출문제로 만든 맛보기 시험입니다. 실제 시험과 같은 화면에서 14문항을 10분 동안 풉니다.</p><div class="btns"><a class="btn ghost" href="${SITE}/user/comm/html/go_AG09.do" target="_blank" rel="noopener">학교 맛보기 시험 열기</a></div>
       <h2>출제 범위</h2><p>학교 기출문제에 나온 유형을 모두 넣고, 다른 사이버대가 공개한 견본의 유형을 더해 새로 만든 문제입니다. 실제 시험에서 영역마다 몇 문항이 나오는지는 공개되어 있지 않습니다.</p></div></div>`;
     const all = $('.all'); if (all) all.onclick = () => { $('.lessons').innerHTML = old.map(row).join(''); all.parentNode.remove(); };
@@ -236,31 +267,35 @@
     }
     const ids = idsOf(n);
     const run = S.run, pages = Math.ceil(ids.length / 2);
-    const finish = () => { clearInterval(tick); const right = i => run.ans[i] === byId[i].a, xr = S.xr, again = n > 3 && X.gen[n].f; S.exam[n] = { ans: run.ans, used: Math.min(2100, Math.round((run.end - Date.now()) / -1000 + 2100)), k: ids.filter(right).length, at: Date.now() }; ids.forEach(i => mark(i, right(i), byId[i], i in run.ans)); if (again) S.xr = xr; if (n > 3) { X.gen[n].f = 1; dirty = true; } S.run = null; save(); location.hash = `exam/${n}/result`; };
+    let at = 0; // 답을 고르거나 쪽을 넘길 때까지 걸린 시간을 그 문항에 더한다
+    const lap = i => { const t = Date.now(); if (at && i) { run.t = run.t || {}; run.t[i] = (run.t[i] || 0) + Math.min(300, Math.round((t - at) / 100) / 10); } at = t; };
+    const leave = () => { const v = [0, 1].map(k => ids[run.p * 2 + k]).filter(Boolean); lap(v.find(i => !(i in run.ans)) || v[v.length - 1]); };
+    const finish = () => { clearInterval(tick); leave(); tally('e'); const right = i => run.ans[i] === byId[i].a, xr = S.xr, again = n > 3 && X.gen[n].f; S.exam[n] = { ans: run.ans, used: Math.min(2100, Math.round((run.end - Date.now()) / -1000 + 2100)), k: ids.filter(right).length, at: Date.now(), t: Object.fromEntries(Object.entries(run.t || {}).map(([i, s]) => [i, Math.round(s)])) }; ids.forEach(i => mark(i, right(i), byId[i], i in run.ans)); if (again) S.xr = xr; if (n > 3) { X.gen[n].f = 1; dirty = true; } S.run = null; const d = day(); d.r = Math.min(20, missed().length) + (d.c.w || 0); save(); location.hash = `exam/${n}/result`; };
     if (Date.now() >= run.end) return finish();
     main.innerHTML = `<div class="wrap"><h1 class="skip" tabindex="-1">${exName(n)}</h1><div class="ebar"><span>${exName(n)}</span><span class="tm" role="timer"></span></div><div class="examgrid"><div class="side"><div class="sheet" aria-label="답안표">${ids.map((_, i) => `<button data-i="${i}">${i + 1}</button>`).join('')}</div></div><div class="body"></div></div></div><dialog><p></p><div class="btns"><button class="btn no">계속 풀기</button><button class="btn ghost yes">제출하기</button></div></dialog>`;
     const body = $('.body'), dlg = $('dialog');
     const sheet = () => $$('.sheet button').forEach((b, i) => { b.className = (ids[i] in run.ans ? 'on' : '') + (Math.floor(i / 2) === run.p ? ' now' : ''); b.setAttribute('aria-label', `${i + 1}번 ${ids[i] in run.ans ? run.ans[ids[i]] + 1 + '번을 고름' : '안 풂'}`); });
     const page = () => {
       body.innerHTML = [0, 1].map(k => run.p * 2 + k).filter(i => i < ids.length).map(i => { const q = byId[ids[i]]; return `<div class="eq"><div class="qhead"><span>${i + 1}번</span><span>${AREA[q.area]}</span></div>${ask(q)}<fieldset class="chs" aria-label="${i + 1}번 보기">${q.c.map((_, c) => `<label class="ch"><input type="radio" name="q${i}" value="${c}"${run.ans[ids[i]] === c ? ' checked' : ''}><span class="n">${c + 1}</span><span class="x">${label(q, c)}</span></label>`).join('')}</fieldset></div>`; }).join('') + `<div class="btns">${run.p ? '<button class="btn ghost pv">이전 쪽</button>' : ''}${run.p < pages - 1 ? '<button class="btn nx">다음 쪽</button>' : ''}<button class="btn ${run.p < pages - 1 ? 'ghost' : ''} sb">답안 제출</button></div>`;
-      $$('input', body).forEach(r => r.onchange = () => { run.ans[ids[+r.name.slice(1)]] = +r.value; save(); sheet(); });
-      const go = d => () => { run.p += d; save(); page(); scrollTo(0, 0); };
+      $$('input', body).forEach(r => r.onchange = () => { const i = ids[+r.name.slice(1)]; run.ans[i] = +r.value; lap(i); save(); sheet(); });
+      const go = d => () => { leave(); run.p += d; save(); page(); scrollTo(0, 0); };
       if ($('.pv')) $('.pv').onclick = go(-1); if ($('.nx')) $('.nx').onclick = go(1);
       $('.sb').onclick = () => { const e = ids.filter(i => !(i in run.ans)).length; $('p', dlg).textContent = e ? `안 푼 문항이 ${e}개 있습니다. 제출할까요?` : '모든 문항을 풀었습니다. 제출할까요?'; dlg.showModal(); };
       sheet();
     };
-    $$('.sheet button').forEach(b => b.onclick = () => { run.p = Math.floor(b.dataset.i / 2); save(); page(); scrollTo(0, 0); });
+    $$('.sheet button').forEach(b => b.onclick = () => { leave(); run.p = Math.floor(b.dataset.i / 2); save(); page(); scrollTo(0, 0); });
     $('.no', dlg).onclick = () => dlg.close(); $('.yes', dlg).onclick = () => { dlg.close(); finish(); };
     const clock = () => { const s = Math.max(0, Math.round((run.end - Date.now()) / 1000)); $('.tm').textContent = `남은 시간 ${mmss(s)}`; $('.ebar').classList.toggle('late', s <= 300); if (!s) finish(); };
-    clearInterval(tick); tick = setInterval(clock, 500); clock(); page();
+    clearInterval(tick); tick = setInterval(clock, 500); clock(); page(); at = Date.now();
   }
   function result(n) {
     const e = S.exam[n]; if (!e) return exam(n);
     const ids = idsOf(n); if (!ids.length) return examHome();
-    const good = i => e.ans[i] === byId[i].a, k = ids.filter(good).length, bad = ids.filter(i => !good(i)), nx = nextExam();
+    const good = i => e.ans[i] === byId[i].a, k = ids.filter(good).length, bad = ids.filter(i => !good(i)), nx = nextExam(), tm = e.t || {}, timed = ids.some(i => tm[i] > 0), slow = ids.filter(i => tm[i] > 75).sort((a, b) => tm[b] - tm[a]).slice(0, 5), avg = l => { const v = l.filter(i => tm[i] > 0); return v.length ? say(Math.round(v.reduce((s, i) => s + tm[i], 0) / v.length)) : ''; };
     main.innerHTML = `<div class="wrap page"><div class="read"><h1 tabindex="-1">${exName(n)} 결과</h1><p class="score">${ids.length}문항 가운데 ${k}문항을 맞혔습니다</p><p class="lead">걸린 시간은 ${Math.floor(e.used / 60)}분 ${e.used % 60}초입니다.</p>
       <div class="btns" style="margin:20px 0 34px"><a class="btn" href="#exam/${nx}">${exName(nx)} 풀기</a>${missed().length ? '<a class="btn ghost" href="#retest">틀린 문제 다시 풀기</a>' : ''}</div>
-      <table class="tbl"><thead><tr><th scope="col">영역</th><th scope="col">맞힌 문항</th><th scope="col">더 풀기</th></tr></thead><tbody>${AO.map(a => { const l = ids.filter(i => byId[i].area === a); return `<tr><td>${AREA[a]}</td><td>${l.length}문항 중 ${l.filter(good).length}</td><td><a href="#more/${a}">계속 풀기</a></td></tr>`; }).join('')}</tbody></table>
+      <table class="tbl"><thead><tr><th scope="col">영역</th><th scope="col">맞힌 문항</th>${timed ? '<th scope="col">평균 시간</th>' : ''}<th scope="col">더 풀기</th></tr></thead><tbody>${AO.map(a => { const l = ids.filter(i => byId[i].area === a); return `<tr><td>${AREA[a]}</td><td>${l.length}문항 중 ${l.filter(good).length}</td>${timed ? `<td>${avg(l)}</td>` : ''}<td><a href="#more/${a}">계속 풀기</a></td></tr>`; }).join('')}</tbody></table>
+      ${slow.length ? `<h2>오래 걸린 문항</h2><p>1분 15초 넘게 걸린 문항입니다. 누르면 같은 유형을 더 풀 수 있습니다.</p><div class="chips" style="margin-bottom:36px">${slow.map(i => `<a href="#more/${typeOf(byId[i])}">${ids.indexOf(i) + 1}번 ${esc(byId[i].kind)}, ${say(tm[i])}</a>`).join('')}</div>` : ''}
       ${bad.length ? `<h2>틀린 문항</h2>${bad.map(i => { const q = byId[i]; return `<details class="rv"><summary>${ids.indexOf(i) + 1}번 ${esc(q.kind)}${i in e.ans ? '' : ' (안 풂)'}</summary><div class="in">${ask(q)}${shown(q, e.ans[i])}${because(q, i in e.ans ? e.ans[i] : q.a)}</div></details>`; }).join('')}` : ''}
       <div class="btns"><button class="btn ghost re">같은 시험 다시 보기</button><a class="btn ghost" href="#exam">모의시험 목록</a></div></div></div>`;
     $('.re').onclick = () => { location.hash = 'exam/' + n; };
@@ -320,7 +355,7 @@
     main.innerHTML = `<div class="wrap page"><div class="read"><h1 tabindex="-1">일정과 서류</h1>
       <h2 style="margin-top:22px">지원할 수 있는 사람</h2><ul class="facts"><li>입학일을 기준으로 삼성전자 DS부문에 1년 이상 재직하고 회사 추천을 받은 사람</li><li>고등학교를 졸업했거나 고졸 검정고시에 합격한 사람</li></ul>
       <h2 style="margin-top:34px">지원 순서</h2><ol class="steps">${STEPS.map(stepLi).join('')}</ol>
-      <h2 style="margin-top:34px">시험 보는 날</h2><ul class="facts"><li>유선 인터넷에 연결한 컴퓨터로 봅니다. 휴대폰이면 LTE나 안정된 와이파이를 씁니다.</li><li>동료와 같은 장소에서 시험을 보거나 답을 나누면 부정행위로 입학이 취소될 수 있습니다.</li><li>시험 중에 문제가 생기면 02-2290-0082로 바로 전화합니다. 평일은 밤 10시, 주말은 오후 6시까지 받습니다.</li></ul>
+      <h2 style="margin-top:34px">시험 보는 날</h2><ul class="facts"><li>지원서를 낸 뒤 접수 기간 안에 원하는 때를 골라 한 번 봅니다. 전화 상담을 받는 시간에 보는 편이 안전합니다.</li><li>유선 인터넷에 연결한 컴퓨터로 봅니다. 휴대폰이면 LTE나 안정된 와이파이를 씁니다.</li><li>동료와 같은 장소에서 시험을 보거나 답을 나누면 부정행위로 입학이 취소될 수 있습니다.</li><li>시험 중에 문제가 생기면 02-2290-0082로 바로 전화합니다. 평일은 밤 10시, 주말은 오후 6시까지 받습니다.</li></ul>
       <h2 style="margin-top:34px">합격한 뒤</h2><ul class="facts"><li>수업료는 학교가 절반을 감면하고 회사가 절반을 내서 본인이 내는 돈은 없습니다.</li><li>다른 학과로 옮기거나 다른 학과를 부전공, 복수전공할 수 없습니다.</li><li>본인 뜻으로 퇴직하면 입학이 취소되거나 제적됩니다.</li></ul>
       <div class="links" style="margin-top:34px"><a class="btn" href="${SITE}/user/nwAdms/go/samsung/index.do" target="_blank" rel="noopener">학교 모집요강과 지원서</a><a class="btn ghost" href="${SITE}/user/comm/html/go_AG_9.do" target="_blank" rel="noopener">서류 내는 방법</a><a class="btn ghost" href="tel:02-2290-0082">입학 상담 02-2290-0082</a></div></div></div>`;
     bindSteps();

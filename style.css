@@ -181,6 +181,20 @@ details.rv .in{padding:14px 0 6px}
 .foot{max-width:1080px;margin:64px auto 0;padding:0 20px 26px;color:var(--sub);font-size:15px}
 .foot p{margin:0}
 
+.hero .when{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+#xd{font:inherit;font-weight:700;color:var(--ink);background:#fff;border:2px solid var(--ink);border-radius:4px;min-height:46px;padding:4px 10px}
+.today{margin-top:28px}
+.today h2{font-size:23px;margin-bottom:8px}
+.today ul{list-style:none;margin:0;padding:0;border-bottom:2px solid rgba(27,35,80,.24)}
+.today a{display:flex;align-items:center;gap:13px;min-height:54px;padding:9px 0;border-top:2px solid rgba(27,35,80,.24);text-decoration:none;font-weight:700;line-height:1.4}
+.today a:hover span{text-decoration:underline}
+.today a span{flex:1}
+.today small{flex:none;font-size:16px;font-weight:500;font-variant-numeric:tabular-nums}
+.today i{flex:none;width:24px;height:24px;border:2px solid var(--ink);border-radius:4px}
+.today .fin i{background:var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M4 10.5l4 4 8-9' fill='none' stroke='%23FFD02E' stroke-width='3'/%3E%3C/svg%3E") center/18px no-repeat}
+.today .fin span{font-weight:500}
+.today p{margin:12px 0 0}
+
 @media (min-width:760px){
   body{padding-bottom:0}
   .top{display:flex;justify-content:space-between;align-items:center;padding:8px 24px}
@@ -191,6 +205,7 @@ details.rv .in{padding:14px 0 6px}
   .nav a:focus-visible{outline-color:var(--ink);outline-offset:2px}
   .hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,500px);gap:40px;align-items:center;padding-top:26px}
   .hero h1{font-size:clamp(40px,5.2vw,60px)}
+  .hero .wrap>div:first-child{padding-bottom:44px}
   .waferbox{max-width:none;margin:0 0 -90px}
   .wcap{max-width:1080px;margin:0 auto;padding:18px 540px 0 20px;text-align:left}
   .two{grid-template-columns:1fr 1fr}
