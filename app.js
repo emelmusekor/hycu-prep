@@ -12,7 +12,7 @@
   /* 기록은 이 기기에만 남는다. 새로 만든 시험지와 거기서 틀린 문제는 커서 따로 저장한다 */
   const KEY = 'hycu-prep-v1', KEY2 = 'hycu-prep-more-v1';
   const load = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch (e) { return {}; } }, put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
-  const S = Object.assign({ ok: {}, miss: {}, chk: {}, essay: {}, exam: {}, run: null, k: {}, seen: {}, slot: {}, xr: 0 }, load(KEY)), X = Object.assign({ gen: {}, mq: {} }, load(KEY2));
+  const S = Object.assign({ ok: {}, miss: {}, chk: {}, essay: {}, mat: {}, exam: {}, run: null, k: {}, seen: {}, slot: {}, xr: 0 }, load(KEY)), X = Object.assign({ gen: {}, mq: {} }, load(KEY2));
   let dirty = false, serial = 0;
   const gens = () => Object.keys(X.gen).map(Number).sort((a, b) => a - b), drop = left => { const g = gens().filter(n => S.exam[n]); if (g.length <= left) return false; delete X.gen[g[0]]; return true; };
   const save = () => { put(KEY, S); if (dirty) { while (drop(30)); while (!put(KEY2, X) && drop(3)); dirty = false; } };
@@ -191,7 +191,7 @@
     step();
   }
 
-  const block = b => b[0] === 'p' ? `<p>${esc(b[1])}</p>` : b[0] === 'ex' ? `<div><div class="ex"><b>${esc(b[1])}</b><ol>${b[2].map(x => `<li>${esc(x)}</li>`).join('')}</ol></div></div>` : `<table class="tbl"><thead><tr>${b[1].map(x => `<th scope="col">${esc(x)}</th>`).join('')}</tr></thead><tbody>${b[2].map(r => `<tr>${r.map(x => `<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  const block = b => b[0] === 'p' ? `<p>${esc(b[1])}</p>` : b[0] === 'ex' ? `<div><div class="ex"><b>${esc(b[1])}</b><ol>${b[2].map(x => `<li>${esc(x)}</li>`).join('')}</ol></div></div>` : `<table class="tbl${b[1].length > 2 ? ' c3' : ''}"><thead><tr>${b[1].map(x => `<th scope="col">${esc(x)}</th>`).join('')}</tr></thead><tbody>${b[2].map(r => `<tr>${r.map(x => `<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
   function learn(id) {
     const l = lesson[id]; if (!l) return study();
     main.innerHTML = `<div class="wrap page"><div class="read"><h1 tabindex="-1">${esc(l.t)}</h1><div class="note">${l.body.map(block).join('')}</div><section class="quiz" aria-label="확인 문제"></section></div></div>`;
@@ -264,19 +264,47 @@
     $('.re').onclick = () => { location.hash = 'exam/' + n; };
   }
 
-  /* 지원서 글 */
+  /* 지원서 글: 노란 빈칸에 재료를 적으면 문장이 되고, 내 글로 옮겨 고쳐 쓴다 */
   let doc = 'intro';
+  const BLANK = /\{(\w+):([^|}]+)\|([^}]+)\}(?:<([^\/>]+)\/([^>]+)>)?/g, SECRET = /수율|레시피|공정 ?조건|선폭|\d ?(?:nm|나노)|고객사|불량률|생산량|납품가|단가/;
+  const josa = (w, a, b) => { const f = MAKE.fin(w); return a === '이라는' && /다$/.test(w) ? '는' : f && !(b === '로' && f === 8) ? a : b; }, neat = s => s.replace(/\s+/g, ' ').trim();
   function essay() {
-    const D = ESSAY.find(d => d.id === doc), v = i => S.essay[doc + i] || '';
-    main.innerHTML = `<div class="wrap page"><div class="read"><h1 tabindex="-1">지원서 글</h1><p class="lead">학교가 정한 물음에 답하는 글입니다. 자기소개서와 학업계획서를 각각 띄어쓰기를 포함해 1,000자 안으로 씁니다. 여기에 쓴 글은 이 기기에만 저장됩니다.</p>
+    const D = ESSAY.find(d => d.id === doc), v = i => S.essay[doc + i] || '', mat = S.mat, len = s => [...s].length, keysOf = t => [...t.matchAll(BLANK)].map(m => m[1]);
+    const line = t => `<p>${t.replace(BLANK, (m, k, l, x, a, b) => `<span class="bl" contenteditable="true" role="textbox" enterkeyhint="next" spellcheck="false" aria-label="${esc(l)}" data-k="${k}" data-l="${esc(l)}" data-x="예: ${esc(x)}">${esc(mat[k] || '')}</span>${a ? `<span class="jo" data-k="${k}" data-a="${a}" data-b="${b}"></span>` : ''}`)}</p>`;
+    main.innerHTML = `<div class="wrap page"><div class="read"><h1 tabindex="-1">지원서 글</h1><p class="lead">노란 빈칸을 채우면 초안이 됩니다. 옮긴 글은 평소 쓰는 말로 고치고 내 이야기를 더 적습니다. 자기소개서와 학업계획서는 각각 띄어쓰기를 포함해 1,000자까지 쓸 수 있으니, 한 물음에 300자쯤이면 알맞습니다. 여기에 쓴 글은 이 기기에만 저장됩니다.</p>
       <p class="warn">설비 이름, 공정 조건, 수율 같은 회사 내부 정보는 적지 않습니다.</p>
-      <div class="tabs">${ESSAY.map(d => `<button data-d="${d.id}" aria-pressed="${d.id === doc}">${d.t}</button>`).join('')}</div>
-      ${D.qs.map((q, i) => `<div class="eitem"><h2><label for="t${i}">${esc(q[0])}</label></h2><p class="hint">${esc(q[1])}</p><ul>${q[2].map(x => `<li>${esc(x)}</li>`).join('')}</ul><textarea id="t${i}" data-i="${i}">${esc(v(i))}</textarea></div>`).join('')}
+      <div class="tabs">${ESSAY.map(d => `<button data-d="${d.id}" aria-pressed="${d.id === doc}">${d.t}</button>`).join('')}</div></div>
+      ${D.qs.map((q, i) => `<section class="eitem"><div class="eh"><h2>${esc(q[0])}</h2><p class="hint">${esc(q[1])}</p></div><div class="ef"><div class="fill">${q[2].map(line).join('')}</div><div class="mv"><button class="btn" data-m="${i}">내 글로 옮기기</button><span class="left" role="status"></span></div></div><div class="et"><div class="tl"><label for="t${i}">내 글</label><span class="len"></span></div><textarea id="t${i}" data-i="${i}"></textarea><p class="more"></p></div></section>`).join('')}
       <div class="cnt"><span aria-live="off"></span><button class="btn cp">전체 복사</button></div>
-      <p style="margin-top:22px">쓰기 전에 <a href="${SITE}/user/comm/html/go_AG20.do" target="_blank" rel="noopener">학교가 올려 둔 작성 예시</a>를 읽어 보면 분량과 말투를 짐작할 수 있습니다.</p></div></div>`;
-    const texts = () => D.qs.map((_, i) => v(i).trim()).filter(Boolean), count = () => { const n = [...texts().join('\n')].length; $('.cnt span').textContent = `${D.t} ${n.toLocaleString()} / 1,000자`; $('.cnt').classList.toggle('over', n > 1000); };
-    $$('textarea').forEach(t => { const fit = () => { t.style.height = 'auto'; t.style.height = Math.max(170, t.scrollHeight + 4) + 'px'; }; t.oninput = () => { S.essay[doc + t.dataset.i] = t.value; save(); count(); fit(); }; fit(); });
-    $$('[data-d]').forEach(b => b.onclick = () => { doc = b.dataset.d; essay(); });
+      <p style="margin-top:22px">쓰기 전에 <a href="${SITE}/user/comm/html/go_AG20.do" target="_blank" rel="noopener">학교가 올려 둔 작성 예시</a>를 읽어 보면 분량과 말투를 짐작할 수 있습니다.</p></div><dialog><p>지금 있는 글을 지우고 초안으로 바꿀까요?</p><div class="btns"><button class="btn no">그대로 두기</button><button class="btn ghost yes">초안으로 바꾸기</button></div></dialog>`;
+    const items = $$('.eitem'), dlg = $('dialog'), blanks = $$('.bl');
+    const texts = () => D.qs.map((_, i) => v(i).trim()).filter(Boolean), count = () => { const n = len(texts().join('\n')); $('.cnt span').textContent = `${D.t} ${n.toLocaleString()} / 1,000자`; $('.cnt').classList.toggle('over', n > 1000); };
+    const left = i => D.qs[i][2].flatMap(keysOf).filter(k => !mat[k]).length, tell = i => { const n = left(i); $('.left', items[i]).textContent = n ? `남은 빈칸 ${n}곳` : '빈칸을 모두 채웠습니다'; };
+    const note = i => { const s = v(i).trim(), n = len(s), bad = (s.match(SECRET) || [])[0], p = $('.more', items[i]); $('.len', items[i]).textContent = `${n.toLocaleString()}자`; p.className = bad ? 'more bad' : 'more'; p.textContent = bad ? `‘${bad}’${MAKE.fin(bad) ? '이' : '가'} 들어 있습니다. 회사 내부 정보라면 지웁니다.` : n && n < 250 ? `300자쯤으로 늘리려면 이런 내용을 더 적습니다. ${D.qs[i][3]}.` : ''; };
+    const area = i => $('textarea', items[i]), fit = t => { t.style.height = 'auto'; t.style.height = Math.max(200, t.scrollHeight + 4) + 'px'; };
+    const keep = (i, s) => { S.essay[doc + i] = s; save(); count(); note(i); fit(area(i)); };
+    const draft = i => D.qs[i][2].filter(t => keysOf(t).every(k => mat[k])).map(t => {
+      const s = t.replace(BLANK, (m, k, l, x, a, b, at) => { const w = at + m.length < t.length ? mat[k].replace(/[\s.,!?]+$/, '') : mat[k]; return a ? w + josa(w, a, b) : w; });
+      return /[.!?]$/.test(s) ? s : s + '.';
+    });
+    const jo = k => $$('.jo').filter(e => e.dataset.k === k).forEach(e => { const { a, b } = e.dataset, w = mat[k]; e.textContent = w ? josa(w, a, b) : a.endsWith(b) ? `(${a.slice(0, -b.length)})${b}` : `${a}(${b})`; });
+    const next = e => { const here = e.closest('.eitem'), n = blanks[blanks.indexOf(e) + 1]; if (!n || n.closest('.eitem') !== here) return $('[data-m]', here).focus(); n.focus(); const g = getSelection(); g.selectAllChildren(n); g.collapseToEnd(); };
+    blanks.forEach(e => {
+      try { e.contentEditable = 'plaintext-only'; } catch (x) { /* 옛 브라우저는 보통 편집으로 쓴다 */ }
+      const i = items.indexOf(e.closest('.eitem')), k = e.dataset.k; jo(k);
+      e.addEventListener('beforeinput', x => { if (/^insert(Paragraph|LineBreak)$/.test(x.inputType)) { x.preventDefault(); next(e); } });
+      e.oninput = () => { const w = neat(e.textContent); if (!e.textContent && e.firstChild) e.textContent = ''; if (w) mat[k] = w; else delete mat[k]; save(); jo(k); tell(i); };
+      e.onblur = () => { if (e.textContent !== (mat[k] || '') || e.children.length) e.textContent = mat[k] || ''; };
+    });
+    D.qs.forEach((q, i) => { const t = area(i); t.value = v(i); t.oninput = () => keep(i, t.value); tell(i); note(i); fit(t); });
+    $$('[data-m]').forEach(b => b.onclick = () => {
+      const i = +b.dataset.m, L = D.qs[i][2], d = draft(i), rest = L.length - d.length, s = d.join(' '), id = '#' + doc + i;
+      if (rest === L.filter(t => keysOf(t).length).length) { $('.left', items[i]).textContent = '한 문장이라도 빈칸을 다 채우면 옮길 수 있습니다'; return; }
+      const run = () => { mat[id] = s; area(i).value = s; keep(i, s); $('.left', items[i]).textContent = rest ? `빈칸이 남은 ${rest}문장은 빼고 옮겼습니다` : '모두 옮겼습니다'; area(i).scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); };
+      const now = v(i).trim(); if (!now || now === mat[id] || now === s) return run();
+      $('.yes', dlg).onclick = () => { dlg.close(); run(); }; $('.no', dlg).onclick = () => dlg.close(); dlg.showModal();
+    });
+    $$('[data-d]').forEach(b => b.onclick = () => { doc = b.dataset.d; essay(); $('.tabs [aria-pressed=true]').focus({ preventScroll: true }); });
     $('.cp').onclick = async e => { const b = e.target, s = texts().join('\n'); let ok = true; try { await navigator.clipboard.writeText(s); } catch (x) { ok = false; } b.textContent = !s ? '쓴 글이 없습니다' : ok ? '복사했습니다' : '복사하지 못했습니다'; setTimeout(() => b.textContent = '전체 복사', 1800); };
     count();
   }
