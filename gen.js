@@ -153,6 +153,6 @@
   const G = { M1, M2, M3, M4, M5, M6 };
   // 한 묶음 네 문제: 유형이 겹치지 않게 고른다
   const set = id => { const t = G[id].map((f, i) => i).sort(() => Math.random() - .5).slice(0, 4); while (t.length < 4) t.push(R(0, G[id].length - 1)); return t.map(i => G[id][i]()); };
-  const api = { set, G };
+  const api = { set, G, opts };
   if (typeof module !== 'undefined') module.exports = api; else root.GEN = api;
 })(this);

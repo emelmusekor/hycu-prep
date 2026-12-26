@@ -1,24 +1,71 @@
 (function () {
   'use strict';
   const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
-  const main = $('#main'), BANK = window.BANK, LES = window.LESSONS, STEPS = window.STEPS, ESSAY = window.ESSAY, GEN = window.GEN;
+  const main = $('#main'), BANK = window.BANK, LES = window.LESSONS, STEPS = window.STEPS, ESSAY = window.ESSAY, GEN = window.GEN, MAKE = window.MAKE;
+  if (!(BANK && LES && GEN && MAKE)) { main.innerHTML = '<div class="wrap page"><h1>문제를 다 불러오지 못했습니다</h1><p class="lead">인터넷 연결을 확인하고 다시 불러오세요.</p><div class="btns"><button class="btn" onclick="location.reload()">다시 불러오기</button></div></div>'; return; }
+  const T = MAKE.T;
   const byId = Object.fromEntries(BANK.map(q => [q.id, q])), lesson = Object.fromEntries(LES.map(l => [l.id, l]));
   const AREA = { lang: '언어', math: '수리', ethic: '사이버윤리', comp: '컴퓨터학습능력', school: '교육이념 및 목표' }, AO = ['school', 'lang', 'math', 'ethic', 'comp'];
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const SITE = 'https://go.hycu.ac.kr';
 
-  /* 기록은 이 기기에만 남는다 */
-  const KEY = 'hycu-prep-v1';
-  const S = Object.assign({ ok: {}, miss: {}, chk: {}, essay: {}, exam: {}, run: null }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } })());
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } };
-  const mark = (id, right) => { if (right) { S.ok[id] = 1; delete S.miss[id]; } else if (byId[id]) { S.miss[id] = 1; delete S.ok[id]; } save(); };
+  /* 기록은 이 기기에만 남는다. 새로 만든 시험지와 거기서 틀린 문제는 커서 따로 저장한다 */
+  const KEY = 'hycu-prep-v1', KEY2 = 'hycu-prep-more-v1';
+  const load = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch (e) { return {}; } }, put = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
+  const S = Object.assign({ ok: {}, miss: {}, chk: {}, essay: {}, exam: {}, run: null, k: {}, seen: {}, slot: {}, xr: 0 }, load(KEY)), X = Object.assign({ gen: {}, mq: {} }, load(KEY2));
+  let dirty = false, serial = 0;
+  const gens = () => Object.keys(X.gen).map(Number).sort((a, b) => a - b), drop = left => { const g = gens().filter(n => S.exam[n]); if (g.length <= left) return false; delete X.gen[g[0]]; return true; };
+  const save = () => { put(KEY, S); if (dirty) { while (drop(30)); while (!put(KEY2, X) && drop(3)); dirty = false; } };
+  Object.values(X.gen).forEach(g => g.q.forEach(q => byId[q.id] = q)); Object.keys(X.mq).forEach(i => byId[i] = X.mq[i]);
 
   const itemsOf = l => l.area === 'math' ? [0, 1, 2, 3].map(i => l.id + '#' + i) : BANK.filter(q => q.lesson === l.id).map(q => q.id);
   const examIds = n => BANK.filter(q => q.exam === n).sort((a, b) => AO.indexOf(a.area) - AO.indexOf(b.area)).map(q => q.id);
-  const EX = { 3: '예상 문제', 1: '모의시험 1회', 2: '모의시험 2회' }, EO = [3, 1, 2];
+  const EO = [3, 1, 2], exName = n => n === 3 ? '예상 문제' : `모의시험 ${n < 3 ? n : n - 1}회`, idsOf = n => n > 3 ? (X.gen[n] ? X.gen[n].q.map(q => q.id) : []) : examIds(n);
   const ALL = [...LES.flatMap(itemsOf), ...EO.flatMap(examIds)];
   const done = l => itemsOf(l).every(i => S.ok[i]);
-  const missed = () => ALL.filter(i => S.miss[i] && byId[i]);
+  const CORE = new Set(ALL), missed = () => [...ALL.filter(i => S.miss[i] && byId[i]), ...Object.keys(X.mq)];
+  const nextExam = () => EO.find(n => !S.exam[n]) || gens().find(n => !S.exam[n]) || Math.max(3, ...gens(), ...Object.keys(S.exam).map(Number)) + 1;
+  const got = n => S.exam[n].k ?? idsOf(n).filter(i => S.exam[n].ans[i] === byId[i].a).length;
+  if (S.run && !idsOf(S.run.n).length) S.run = null;
+
+  /* 유형별 기록: 최근 열 번의 결과로 자주 틀리는 유형을 찾는다 */
+  const TY = {};
+  'REL=낱말 관계;WORD=비슷한 말,반대말;SPELL=맞춤법;SPACE=띄어쓰기;PROV=속담;HANJA=한자성어;GWAN=관용 표현;CONN=이어 주는 말;FILL=문맥에 맞는 낱말;READ=중심 내용,내용 일치;ORDER=문장 순서;LOGIC=결론 고르기;CALC=빈칸 계산,계산식의 빈칸;ADD=덧셈과 뺄셈;PCT=할인 가격,퍼센트;RATIO=분수와 비율,비율,분수;SEQ=규칙 수열;SYM=기호 연산,기호 규칙;SPEED=속력;MIX=소금물 농도,농도;WORK=함께 하는 일;AGE=나이;AVG=평균;TABLE=표 읽기;BLOCK=블록 세기;COLOR=색 조합;SAME=같은 그림 찾기;TRAIT=익명성,개방성,자율성,비대면성,사이버 공간의 특성;ACTC1=비밀번호,2단계 인증,스미싱,피싱,개인정보,공용 컴퓨터,앱 권한,계정 보안;ACTC2=저작권 발생,이용 허락,자유 이용 표시,과제 표절,지식재산권,소프트웨어;ACTC3=악성 댓글,허위 정보,온라인 예절,정보 확산,사이버 윤리;KEY=단축키;EXT=파일 확장자;ACTK1=파일 관리;DEV=입력 장치,출력 장치,입출력 장치;UNIT=저장 용량;ACTK2=압축,보조기억장치,주기억장치;ACTK3=웹 브라우저,전자우편,클라우드,와이파이,즐겨찾기,온라인 수업'.split(';').forEach(x => { const [t, l] = x.split('='); l.split(',').forEach(k => TY[k] = t); });
+  const typeOf = q => q.ty || TY[q.kind] || (q.area === 'school' ? 'SCHOOL' : ''), rate = t => { const r = S.k[t] || ''; return r ? r.replace(/0/g, '').length / r.length : 1; };
+  const weak = () => Object.keys(T).filter(t => (S.k[t] || '').length > 3 && rate(t) < .7).sort((a, b) => rate(a) - rate(b));
+  function mark(id, right, q, solved = true) {
+    const t = typeOf(q); if (t && solved) S.k[t] = ((S.k[t] || '') + (right ? 1 : 0)).slice(-10);
+    if (right) { if (CORE.has(id)) S.ok[id] = 1; else S.xr++; delete S.miss[id]; if (X.mq[id]) { delete X.mq[id]; dirty = true; } return; }
+    if (CORE.has(id) && byId[id]) { S.miss[id] = 1; delete S.ok[id]; return; }
+    const k = CORE.has(id) ? newId() : id, l = Object.keys(X.mq); X.mq[k] = byId[k] = q; dirty = true; if (l.length > 200) delete X.mq[l[0]];
+  }
+  const newId = () => 'P' + Date.now().toString(36) + serial++;
+
+  /* 새 문제 내기: 유형마다 최근에 낸 재료는 건너뛴다 */
+  const rand = n => Math.floor(Math.random() * n), sig = q => q.q + '|' + q.box + '|' + (q.fig ? JSON.stringify(q.fig) : q.box ? '' : [...q.c].sort().join());
+  function fresh(t) {
+    const n = T[t].n, l = S.seen[t] || (S.seen[t] = []); let i, k = 0;
+    do i = rand(n); while (l.includes(i) && ++k < 500);
+    l.push(i); while (l.length > n * .75) l.shift();
+    return Object.assign(T[t].f(i), { ty: t });
+  }
+  const BASE = {}; MAKE.PLAN.forEach(s => s.forEach(t => BASE[t] = (BASE[t] || 0) + 1 / s.length));
+  function draw(types, ctx) { // 자주 틀리는 유형일수록 자주 고른다
+    const l = types.length > 1 ? types.filter(t => t !== ctx.last) : types, w = l.map(t => (BASE[t] || .3) * ((S.k[t] || '').length > 2 ? 1 + 3 * (1 - rate(t)) : 1.5));
+    let r = Math.random() * w.reduce((a, b) => a + b, 0), i = 0, q, k = 0; while (i < l.length - 1 && (r -= w[i]) > 0) i++;
+    ctx.last = l[i]; do q = fresh(l[i]); while (ctx.sig.includes(sig(q)) && ++k < 15);
+    ctx.sig.push(sig(q)); if (ctx.sig.length > 80) ctx.sig.shift();
+    return q;
+  }
+  function newExam(n) {
+    const used = new Set();
+    return MAKE.PLAN.map((slot, i) => {
+      const l = slot.length > 1 ? slot.filter(t => t !== S.slot[i]) : slot, t = S.slot[i] = l[rand(l.length)]; let q, k = 0;
+      const same = () => used.has(sig(q)) || /^ACT/.test(t) && used.has(t + q.kind); // 같은 주제를 한 시험에 두 번 내지 않는다
+      do q = fresh(t); while (same() && ++k < 40);
+      used.add(sig(q)).add(t + q.kind); q.id = `G${n}-${i}`; return byId[q.id] = q;
+    });
+  }
 
   /* 날짜 */
   const DL = new Date('2027-01-14T21:00:00+09:00'), OUT = new Date('2027-01-20T10:00:00+09:00');
@@ -46,17 +93,18 @@
     let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
     PIX.forEach((r, y) => [...r].forEach((c, x) => { if (c === '#') pix.push((x + ox) + ',' + (y + oy)); }));
     const order = pix.map(p => [rnd(), p]).sort((a, b) => a[0] - b[0]).map(a => a[1]);
-    const ok = ALL.filter(i => S.ok[i]).length, no = missed().length, f = pix.length / ALL.length;
+    const ok = ALL.filter(i => S.ok[i]).length, no = ALL.filter(i => S.miss[i]).length, f = pix.length / ALL.length;
     const nOk = ok === ALL.length ? pix.length : Math.min(pix.length - 1, ok ? Math.max(1, Math.round(ok * f)) : 0), nNo = no ? Math.max(1, Math.min(pix.length - nOk, Math.round(no * f))) : 0;
     const on = new Set(order.slice(0, nOk)), bad = new Set(order.slice(nOk, nOk + nNo));
+    const cells = [], letter = new Set(pix);
     for (let y = 0; y < H; y++) for (let k = 0; k < W; k++) {
       const x = y % 2 ? W - 1 - k : k, px = x * cw, py = y * ch;
       const far = Math.max(...[[0, 0], [cw, 0], [0, ch], [cw, ch]].map(([a, b]) => Math.hypot(px + a - cx, py + b - cy))), near = Math.hypot(Math.max(0, Math.abs(px + cw / 2 - cx) - cw / 2), Math.max(0, Math.abs(py + ch / 2 - cy) - ch / 2));
-      if (near > rad) continue;
-      const key = x + ',' + y, full = far <= rad - 3, cls = full ? 'd' + (on.has(key) ? ' on' : bad.has(key) ? ' no' : '') : 'e';
-      dies.push(`<rect class="${cls}" x="${px + .7}" y="${py + .7}" width="${cw - 1.4}" height="${ch - 1.4}"${scan && full ? ` style="animation-delay:${Math.round((y * W + k) * 1.7)}ms"` : ''}/>`);
+      if (near <= rad) cells.push([x + ',' + y, px, py, far <= rad - 3, y * W + k]);
     }
-    return `<svg class="${scan ? 'scan' : ''}" viewBox="${cx - 193} ${cy - 193} 386 386" role="img" aria-label="전체 ${ALL.length}문항 가운데 ${ok}문항을 맞힌 진도 지도"><defs><clipPath id="wf"><path d="M${cx} ${cy - rad}a${rad} ${rad} 0 1 1 -.01 0Z"/></clipPath></defs><circle class="disc" cx="${cx}" cy="${cy}" r="${rad + 4}"/><g clip-path="url(#wf)">${dies.join('')}</g><circle cx="${cx}" cy="${cy + rad + 6}" r="7" fill="#FFD02E"/></svg>`;
+    const blue = new Set(cells.filter(c => c[3] && !letter.has(c[0])).map(c => [rnd(), c[0]]).sort((a, b) => a[0] - b[0]).slice(0, S.xr).map(a => a[1]));
+    cells.forEach(([key, px, py, full, t]) => dies.push(`<rect class="${full ? 'd' + (on.has(key) ? ' on' : bad.has(key) ? ' no' : blue.has(key) ? ' xr' : '') : 'e'}" x="${px + .7}" y="${py + .7}" width="${cw - 1.4}" height="${ch - 1.4}"${scan && full ? ` style="animation-delay:${Math.round(t * 1.7)}ms"` : ''}/>`));
+    return `<svg class="${scan ? 'scan' : ''}" viewBox="${cx - 193} ${cy - 193} 386 386" role="img" aria-label="전체 ${ALL.length}문항 가운데 ${ok}문항을 맞힌 진도 지도${S.xr ? `. 새 문제는 ${S.xr}문항 맞힘` : ''}"><defs><clipPath id="wf"><path d="M${cx} ${cy - rad}a${rad} ${rad} 0 1 1 -.01 0Z"/></clipPath></defs><circle class="disc" cx="${cx}" cy="${cy}" r="${rad + 4}"/><g clip-path="url(#wf)">${dies.join('')}</g><circle cx="${cx}" cy="${cy + rad + 6}" r="7" fill="#FFD02E"/></svg>`;
   }
 
   /* 그림 */
@@ -78,23 +126,24 @@
   const label = (q, i) => (q.sw ? `<span class="sw"><i style="background:${q.sw[i][0]}"></i><i style="background:${q.sw[i][1]}"></i></span>` : '') + (q.pat ? pat(q.pat[i]) + `<span class="vh">${esc(q.c[i])}</span>` : esc(q.c[i]));
   const shown = (q, p) => `<div class="chs">${q.c.map((_, i) => `<button class="ch${i === q.a ? ' right' : i === p ? ' wrong' : ''}" disabled><span class="n">${i + 1}</span><span class="x">${label(q, i)}</span>${i === q.a ? '<em>정답</em>' : i === p ? '<em>고른 답</em>' : ''}</button>`).join('')}</div>`;
 
-  /* 한 문제씩 풀기 */
+  const because = (q, p, head) => `<div class="why">${head ? `<b>${head}</b>` : ''}<p>${esc(q.why)}</p>${p !== q.a && q.wc && q.wc[p] ? `<p><strong>고른 ${p + 1}번</strong> ${esc(q.wc[p])}</p>` : ''}</div>`;
+
+  /* 문제 하나를 보여 주고, 답을 고르면 바로 풀이를 붙인다 */
   let keys = null;
+  function one(box, q, id, count, after) {
+    box.innerHTML = `<div class="qhead"><span>${esc(q.kind || '')}</span><span>${count}</span></div>${ask(q)}<div class="chs">${q.c.map((_, k) => `<button class="ch" data-k="${k}"><span class="n">${k + 1}</span><span class="x">${label(q, k)}</span></button>`).join('')}</div><div aria-live="polite" class="res"></div>`;
+    const answer = p => {
+      const good = p === q.a; keys = null; mark(id, good, q); save(); const [t, go] = after(good);
+      $('.chs', box).outerHTML = shown(q, p);
+      $('.res', box).innerHTML = `${because(q, p, good ? '맞았습니다' : `정답은 ${q.a + 1}번입니다`)}<div class="btns"><button class="btn go">${t}</button></div>`;
+      const g = $('.go', box); g.focus({ preventScroll: true }); g.onclick = () => { go(); box.scrollIntoView({ block: 'start' }); };
+    };
+    $$('.ch', box).forEach(b => b.onclick = () => answer(+b.dataset.k));
+    keys = k => { const b = $$('.ch', box)[k]; if (b && !b.disabled) answer(k); };
+  }
   function quiz(box, qs, ids, end) {
     let i = 0, right = 0;
-    const show = () => {
-      const q = qs[i];
-      box.innerHTML = `<div class="qhead"><span>${esc(q.kind || '')}</span><span>${i + 1} / ${qs.length}</span></div>${ask(q)}<div class="chs">${q.c.map((_, k) => `<button class="ch" data-k="${k}"><span class="n">${k + 1}</span><span class="x">${label(q, k)}</span></button>`).join('')}</div><div aria-live="polite" class="res"></div>`;
-      $$('.ch', box).forEach(b => b.onclick = () => answer(+b.dataset.k));
-      keys = k => { const b = $$('.ch', box)[k]; if (b && !b.disabled) answer(k); };
-    };
-    const answer = p => {
-      const q = qs[i], good = p === q.a; if (good) right++; mark(ids[i], good);
-      $('.chs', box).outerHTML = shown(q, p);
-      $('.res', box).innerHTML = `<div class="why"><b>${good ? '맞았습니다' : `정답은 ${q.a + 1}번입니다`}</b><p>${esc(q.why)}</p></div><div class="btns"><button class="btn go">${i + 1 < qs.length ? '다음 문제' : '결과 보기'}</button></div>`;
-      keys = null; const g = $('.go', box); g.focus({ preventScroll: true });
-      g.onclick = () => { i++; if (i < qs.length) { show(); box.scrollIntoView({ block: 'start' }); } else { end(right, qs.length); box.scrollIntoView({ block: 'start' }); } };
-    };
+    const show = () => one(box, qs[i], ids[i], `${i + 1} / ${qs.length}`, good => { if (good) right++; i++; return i < qs.length ? ['다음 문제', show] : ['결과 보기', () => end(right, qs.length)]; });
     show();
   }
   document.addEventListener('keydown', e => { if (keys && e.key >= '1' && e.key <= '5' && !/TEXTAREA|INPUT/.test(e.target.tagName) && !e.ctrlKey && !e.metaKey && !e.altKey) keys(+e.key - 1); });
@@ -105,23 +154,41 @@
   const bindSteps = () => $$('[data-s]').forEach(c => c.onchange = () => { S.chk[c.dataset.s] = c.checked ? 1 : 0; save(); });
 
   function home() {
-    const [h, sub] = headline(), n = nextLesson(), ex = EO.filter(k => !S.exam[k]), rest = LES.filter(l => !done(l)).length + ex.length;
+    const [h, sub] = headline(), n = nextLesson(), ex = EO.filter(k => !S.exam[k]), wk = weak().slice(0, 4), rest = LES.filter(l => !done(l)).length + ex.length;
     const ok = ALL.filter(i => S.ok[i]).length, ms = missed().length, open = new Date() < DL;
-    const cta = S.run ? `<a class="btn" href="#exam/${S.run.n}">풀던 시험 이어서 보기</a>` : n ? `<a class="btn" href="#study/${n.id}">‘${esc(n.t)}’ 공부하기</a>` : ex.length ? `<a class="btn" href="#exam/${ex[0]}">${EX[ex[0]]} 풀기</a>` : `<a class="btn" href="#essay">지원서 글 다듬기</a>`;
+    const cta = S.run ? `<a class="btn" href="#exam/${S.run.n}">풀던 시험 이어서 보기</a>` : n ? `<a class="btn" href="#study/${n.id}">‘${esc(n.t)}’ 공부하기</a>` : `<a class="btn" href="#exam/${nextExam()}">${exName(nextExam())} 풀기</a>`;
     const todo = STEPS.filter(s => !S.chk[s.id]).slice(0, 3);
-    main.innerHTML = `<section class="hero"><div class="wrap"><div><h1 tabindex="-1">${h}</h1><p class="when">${sub}</p>${open && rest ? `<p class="pace">${pace(rest)}</p>` : ''}<div class="btns">${cta}</div></div><div class="waferbox">${wafer(true)}</div></div></section>
-      <div class="wrap wcap">${ALL.length}문항 가운데 ${ok}문항을 맞혔습니다.${ms ? ` <a href="#retest">틀린 ${ms}문항 다시 풀기</a>` : ''}</div>
+    main.innerHTML = `<section class="hero"><div class="wrap"><div><h1 tabindex="-1">${h}</h1><p class="when">${sub}</p>${open && rest ? `<p class="pace">${pace(rest)}</p>` : ''}<div class="btns">${cta}<a class="btn ghost" href="#more">섞어서 계속 풀기</a></div></div><div class="waferbox">${wafer(true)}</div></div></section>
+      <div class="wrap wcap">${ALL.length}문항 가운데 ${ok}문항을 맞혔습니다.${S.xr ? ` 새로 나온 문제는 ${S.xr.toLocaleString()}문항 맞혔습니다.` : ''}${ms ? ` <a href="#retest">틀린 ${ms}문항 다시 풀기</a>` : ''}</div>
       <section class="sec wrap"><h2>글이 70점, 시험이 30점입니다</h2><div class="bar"><a href="#essay"><b>70</b>자기소개서와 학업계획서</a><a href="#study"><b>30</b>학업수행<wbr>검사</a></div><p class="lead read">둘을 더해 60점이 안 되면 모집 인원이 남아도 불합격입니다. 글은 학과 교수 두 명이 읽고 매긴 점수의 평균을 냅니다.</p></section>
       <div class="wrap two"><section class="sec">${todo.length ? `<h2>먼저 할 일</h2><ul class="steps">${todo.map(stepLi).join('')}</ul><p><a href="#apply">지원 순서와 날짜 모두 보기</a></p>` : '<h2>지원 준비를 모두 마쳤습니다</h2><p><a href="#apply">지원 순서와 날짜 보기</a></p>'}</section>
-      <section class="sec"><h2>영역별 진도</h2><ul class="areas">${AO.slice(1).concat('school').map(a => `<li><b>${AREA[a]}</b><span class="strip" role="img" aria-label="${ALL.filter(i => areaOf(i) === a).length}문항 가운데 ${ALL.filter(i => areaOf(i) === a && S.ok[i]).length}문항 맞힘">${ALL.filter(i => areaOf(i) === a).map(i => `<i class="${S.ok[i] ? 'on' : S.miss[i] ? 'no' : ''}"></i>`).join('')}</span></li>`).join('')}</ul></section></div>`;
+      <section class="sec"><h2>영역별 진도</h2><ul class="areas">${AO.slice(1).concat('school').map(a => `<li><b>${AREA[a]}</b><span class="strip" role="img" aria-label="${ALL.filter(i => areaOf(i) === a).length}문항 가운데 ${ALL.filter(i => areaOf(i) === a && S.ok[i]).length}문항 맞힘">${ALL.filter(i => areaOf(i) === a).map(i => `<i class="${S.ok[i] ? 'on' : S.miss[i] ? 'no' : ''}"></i>`).join('')}</span></li>`).join('')}</ul>${wk.length ? `<h2 style="margin-top:36px">자주 틀리는 유형</h2><div class="chips">${wk.map(chip).join('')}</div>` : ''}</section></div>`;
     bindSteps();
   }
+  const chip = t => `<a href="#more/${t}"${(S.k[t] || '').length > 3 && rate(t) < .7 ? ' class="weak"' : ''}>${esc(T[t].t)}</a>`;
   const areaOf = i => byId[i] ? byId[i].area : 'math';
 
   function study() {
-    const ms = missed().length;
-    main.innerHTML = `<div class="wrap page"><div class="read"><h1 tabindex="-1">공부</h1><p class="lead">한 단원은 10분 안팎입니다. 정리한 내용을 읽고 바로 네 문제를 풉니다.</p>${ms ? `<div class="btns" style="margin:0 0 26px"><a class="btn ghost" href="#retest">틀린 ${ms}문항 다시 풀기</a></div>` : ''}
-      ${['lang', 'math', 'ethic', 'comp', 'school'].map(a => `<h2 class="group">${AREA[a]}</h2><ul class="lessons">${LES.filter(l => l.area === a).map(l => { const it = itemsOf(l), k = it.filter(i => S.ok[i]).length; return `<li><a href="#study/${l.id}"${done(l) ? ' class="fin"' : ''}><span>${esc(l.t)}</span><small>${done(l) ? '마침' : k ? `${k} / ${it.length}` : `${l.min}분`}</small></a></li>`; }).join('')}</ul>`).join('')}</div></div>`;
+    const ms = missed().length, tys = a => Object.keys(T).filter(t => T[t].area === a);
+    main.innerHTML = `<div class="wrap page"><div class="read"><h1 tabindex="-1">공부</h1><p class="lead">한 단원은 10분 안팎입니다. 정리한 내용을 읽고 바로 네 문제를 풉니다.</p><p class="lead">문제를 더 풀고 싶으면 ‘계속 풀기’를 누릅니다. 멈출 때까지 문제가 나오고, 자주 틀리는 유형이 더 자주 나옵니다.${weak().length ? ' 노란 단추가 자주 틀리는 유형입니다.' : ''}</p><div class="btns" style="margin:20px 0 38px"><a class="btn" href="#more">섞어서 계속 풀기</a>${ms ? `<a class="btn ghost" href="#retest">틀린 ${ms}문항 다시 풀기</a>` : ''}</div>
+      ${['lang', 'math', 'ethic', 'comp', 'school'].map(a => `<h2 class="group">${AREA[a]}</h2><ul class="lessons">${LES.filter(l => l.area === a).map(l => { const it = itemsOf(l), k = it.filter(i => S.ok[i]).length; return `<li><a href="#study/${l.id}"${done(l) ? ' class="fin"' : ''}><span>${esc(l.t)}</span><small>${done(l) ? '마침' : k ? `${k} / ${it.length}` : `${l.min}분`}</small></a></li>`; }).join('')}</ul><div class="drill"><a class="btn ghost" href="#more/${a}">${AREA[a]} 계속 풀기</a>${tys(a).length > 1 ? `<div class="chips">${tys(a).map(chip).join('')}</div>` : ''}</div>`).join('')}</div></div>`;
+  }
+
+  /* 계속 풀기: 멈출 때까지 새 문제를 낸다 */
+  function more(key) {
+    const types = !key ? Object.keys(T) : T[key] ? [key] : MAKE.of[key] || Object.keys(T).filter(t => T[t].area === key);
+    if (!types.length) return study();
+    const ctx = { last: '', sig: [] }, tal = {}; let n = 0, right = 0;
+    main.innerHTML = `<div class="wrap page"><div class="read"><h1 tabindex="-1">${esc(!key ? '섞어서' : T[key] ? T[key].t : lesson[key] ? lesson[key].t : AREA[key])} 계속 풀기</h1><p class="lead">멈출 때까지 문제가 나옵니다.${types.length > 1 ? ' 자주 틀리는 유형은 더 자주 나옵니다.' : ''}</p><div class="ebar"><span class="tl">아직 푼 문제가 없습니다</span><button class="btn stop">그만하기</button></div><section class="quiz bare" aria-label="연습 문제"></section></div></div>`;
+    const box = $('.quiz');
+    const step = () => { const q = draw(types, ctx); one(box, q, newId(), `${n + 1}번째 문제`, good => { const t = tal[q.ty] = tal[q.ty] || [0, 0]; t[1]++; n++; if (good) { t[0]++; right++; } $('.tl').textContent = `${n}문제 중 ${right}문제 맞힘`; return ['다음 문제', step]; }); };
+    $('.stop').onclick = () => {
+      if (!n) { location.hash = 'study'; return; }
+      keys = null; $('.lead').remove(); $('.ebar').remove(); const l = Object.keys(tal).sort((a, b) => tal[a][0] / tal[a][1] - tal[b][0] / tal[b][1]);
+      box.innerHTML = `<p class="score">${n}문제 가운데 ${right}문제를 맞혔습니다</p>${l.length > 1 ? `<table class="tbl" style="margin-top:20px"><thead><tr><th scope="col">유형</th><th scope="col">맞힌 문제</th></tr></thead><tbody>${l.map(t => `<tr><td><a href="#more/${t}">${esc(T[t].t)}</a></td><td>${tal[t][1]}문제 중 ${tal[t][0]}</td></tr>`).join('')}</tbody></table>` : ''}<div class="btns"><button class="btn on">계속 풀기</button>${missed().length ? '<a class="btn ghost" href="#retest">틀린 문제 다시 풀기</a>' : ''}<a class="btn ghost" href="#study">공부 목록</a></div>`;
+      $('.on', box).onclick = () => render(); scrollTo(0, 0); $('h1').focus({ preventScroll: true });
+    };
+    step();
   }
 
   const block = b => b[0] === 'p' ? `<p>${esc(b[1])}</p>` : b[0] === 'ex' ? `<div><div class="ex"><b>${esc(b[1])}</b><ol>${b[2].map(x => `<li>${esc(x)}</li>`).join('')}</ol></div></div>` : `<table class="tbl"><thead><tr>${b[1].map(x => `<th scope="col">${esc(x)}</th>`).join('')}</tr></thead><tbody>${b[2].map(r => `<tr>${r.map(x => `<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
@@ -132,7 +199,7 @@
       const ids = itemsOf(l), qs = l.area === 'math' ? GEN.set(id) : ids.map(i => byId[i]);
       quiz(box, qs, ids, (r, n) => {
         const nx = nextLesson();
-        box.innerHTML = `<p class="score">${n}문제 가운데 ${r}문제를 맞혔습니다</p>${r < n ? `<p>위의 정리를 한 번 더 읽고 다시 풀어 보세요.</p>` : ''}<div class="btns">${nx && nx.id !== id ? `<a class="btn" href="#study/${nx.id}">‘${esc(nx.t)}’ 공부하기</a>` : !nx ? '<a class="btn" href="#exam">모의시험 보기</a>' : ''}<button class="btn ghost again">${l.area === 'math' ? '숫자를 바꿔 다시 풀기' : '다시 풀기'}</button></div>`;
+        box.innerHTML = `<p class="score">${n}문제 가운데 ${r}문제를 맞혔습니다</p>${r < n ? `<p>위의 정리를 한 번 더 읽고 다시 풀어 보세요.</p>` : ''}<div class="btns">${nx && nx.id !== id ? `<a class="btn" href="#study/${nx.id}">‘${esc(nx.t)}’ 공부하기</a>` : !nx ? '<a class="btn" href="#exam">모의시험 보기</a>' : ''}<a class="btn ghost" href="#more/${id}">이 단원 문제 계속 풀기</a><button class="btn ghost again">${l.area === 'math' ? '숫자를 바꿔 다시 풀기' : '다시 풀기'}</button></div>`;
         $('.again', box).onclick = start;
       });
     };
@@ -140,8 +207,8 @@
   }
 
   function retest() {
-    const ids = missed();
-    main.innerHTML = `<div class="wrap page"><div class="read"><h1 tabindex="-1">틀린 문제 다시 풀기</h1>${ids.length ? '<section class="quiz" style="margin-top:20px"></section>' : '<p>지금은 다시 풀 문제가 없습니다.</p><div class="btns"><a class="btn" href="#study">공부하기</a></div>'}</div></div>`;
+    const all = missed(), ids = all.slice(0, 20);
+    main.innerHTML = `<div class="wrap page"><div class="read"><h1 tabindex="-1">틀린 문제 다시 풀기</h1>${all.length > 20 ? `<p class="lead">틀린 문제가 ${all.length}개 있습니다. 먼저 틀린 것부터 스무 개를 풉니다.</p>` : ''}${ids.length ? '<section class="quiz" style="margin-top:20px"></section>' : '<p>지금은 다시 풀 문제가 없습니다.</p><div class="btns"><a class="btn" href="#study">공부하기</a></div>'}</div></div>`;
     if (ids.length) quiz($('.quiz'), ids.map(i => byId[i]), ids, (r, n) => { $('.quiz').innerHTML = `<p class="score">${n}문제 가운데 ${r}문제를 맞혔습니다</p><div class="btns">${missed().length ? '<button class="btn again">남은 문제 다시 풀기</button>' : ''}<a class="btn ghost" href="#">홈으로</a></div>`; const a = $('.again'); if (a) a.onclick = retest; });
   }
 
@@ -149,20 +216,27 @@
   let tick = null;
   const mmss = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   function examHome() {
-    main.innerHTML = `<div class="wrap page"><div class="read"><h1 tabindex="-1">모의시험</h1><h2>학교가 공개한 기출문제</h2><p>학교가 기출문제로 만든 맛보기 시험입니다. 실제 시험과 같은 화면에서 14문항을 10분 동안 풉니다.</p><div class="btns"><a class="btn ghost" href="${SITE}/user/comm/html/go_AG09.do" target="_blank" rel="noopener">학교 맛보기 시험 열기</a></div><h2>예상 문제와 모의시험</h2><p>실제 검사와 같이 34문항을 35분 동안 풉니다. 한 문항에 1분꼴이므로 막히면 넘어가고 끝에 다시 봅니다.</p><p>예상 문제는 학교 기출문제에 나온 유형을 모두 넣고, 다른 사이버대가 공개한 견본의 유형을 더해 새로 만들었습니다. 영역마다 몇 문항이 나오는지는 공개되어 있지 않습니다.</p>
-      <ul class="lessons">${EO.map(n => { const e = S.exam[n], ids = examIds(n), k = e ? ids.filter(i => e.ans[i] === byId[i].a).length : 0; return `<li><a href="#exam/${n}${e && !(S.run && S.run.n === n) ? '/result' : ''}"${e ? ' class="fin"' : ''}><span>${EX[n]}</span><small>${S.run && S.run.n === n ? '푸는 중' : e ? `${ids.length}문항 중 ${k}` : '35분'}</small></a></li>`; }).join('')}</ul></div></div>`;
+    const go = S.run ? S.run.n : nextExam(), old = Object.keys(S.exam).map(Number).filter(n => !(S.run && S.run.n === n)).sort((a, b) => (S.exam[b].at || 0) - (S.exam[a].at || 0) || EO.indexOf(b) - EO.indexOf(a)), rest = EO.filter(n => !S.exam[n] && n !== go);
+    const row = n => `<li>${idsOf(n).length ? `<a class="fin" href="#exam/${n}/result">` : '<a class="fin">'}<span>${exName(n)}</span><small>34문항 중 ${got(n)}</small></a></li>`;
+    main.innerHTML = `<div class="wrap page"><div class="read"><h1 tabindex="-1">모의시험</h1><p class="lead">실제 검사와 같이 34문항을 35분 동안 풉니다. 한 문항에 1분꼴이므로 막히면 넘어가고 끝에 다시 봅니다.</p><p class="lead">시험을 볼 때마다 문제가 새로 나옵니다. 원하는 만큼 계속 볼 수 있습니다.</p><div class="btns"><a class="btn" href="#exam/${go}">${S.run ? '풀던 시험 이어서 보기' : `${exName(go)} 풀기`}</a></div>
+      ${old.length ? `<h2>본 시험</h2><ul class="lessons">${old.slice(0, 10).map(row).join('')}</ul>${old.length > 10 ? '<div class="btns" style="margin:-14px 0 34px"><button class="btn ghost all">지난 시험 모두 보기</button></div>' : ''}` : ''}
+      ${rest.length ? `<h2>다음에 볼 시험</h2><ul class="lessons">${rest.map(n => `<li><a href="#exam/${n}"><span>${exName(n)}</span><small>35분</small></a></li>`).join('')}</ul>` : ''}
+      <h2>학교가 공개한 기출문제</h2><p>학교가 기출문제로 만든 맛보기 시험입니다. 실제 시험과 같은 화면에서 14문항을 10분 동안 풉니다.</p><div class="btns"><a class="btn ghost" href="${SITE}/user/comm/html/go_AG09.do" target="_blank" rel="noopener">학교 맛보기 시험 열기</a></div>
+      <h2>출제 범위</h2><p>학교 기출문제에 나온 유형을 모두 넣고, 다른 사이버대가 공개한 견본의 유형을 더해 새로 만든 문제입니다. 실제 시험에서 영역마다 몇 문항이 나오는지는 공개되어 있지 않습니다.</p></div></div>`;
+    const all = $('.all'); if (all) all.onclick = () => { $('.lessons').innerHTML = old.map(row).join(''); all.parentNode.remove(); };
   }
   function exam(n) {
-    const ids = examIds(n); if (!ids.length) return examHome();
+    const isNew = n > 3 && !X.gen[n]; if (isNew ? n !== nextExam() : !idsOf(n).length) return examHome();
     if (!S.run || S.run.n !== n) {
-      main.innerHTML = `<div class="wrap page"><div class="read"><h1 tabindex="-1">${EX[n]}</h1><p class="lead">시작하면 35분이 흐릅니다. 창을 닫아도 시간은 계속 갑니다.</p>${S.run ? `<p>${EX[S.run.n]}를 푸는 중입니다. 새로 시작하면 풀던 답은 지워집니다.</p>` : ''}<div class="btns"><button class="btn st">시작하기</button><a class="btn ghost" href="#exam">돌아가기</a></div></div></div>`;
-      $('.st').onclick = () => { S.run = { n, end: Date.now() + 35 * 6e4, ans: {}, p: 0 }; save(); exam(n); scrollTo(0, 0); };
+      main.innerHTML = `<div class="wrap page"><div class="read"><h1 tabindex="-1">${exName(n)}</h1><p class="lead">34문항을 35분 동안 풉니다. 시작하면 시간이 흐르고, 창을 닫아도 시간은 계속 갑니다.</p>${S.run ? `<p>${exName(S.run.n)}를 푸는 중입니다. 새로 시작하면 풀던 답은 지워집니다.</p>` : ''}<div class="btns"><button class="btn st">시작하기</button><a class="btn ghost" href="#exam">돌아가기</a></div></div></div>`;
+      $('.st').onclick = () => { if (!idsOf(n).length) { X.gen[n] = { q: newExam(n) }; dirty = true; } S.run = { n, end: Date.now() + 35 * 6e4, ans: {}, p: 0 }; save(); exam(n); scrollTo(0, 0); };
       return;
     }
+    const ids = idsOf(n);
     const run = S.run, pages = Math.ceil(ids.length / 2);
-    const finish = () => { clearInterval(tick); S.exam[n] = { ans: run.ans, used: Math.min(2100, Math.round((run.end - Date.now()) / -1000 + 2100)) }; ids.forEach(i => mark(i, run.ans[i] === byId[i].a)); S.run = null; save(); location.hash = `exam/${n}/result`; };
+    const finish = () => { clearInterval(tick); const right = i => run.ans[i] === byId[i].a, xr = S.xr, again = n > 3 && X.gen[n].f; S.exam[n] = { ans: run.ans, used: Math.min(2100, Math.round((run.end - Date.now()) / -1000 + 2100)), k: ids.filter(right).length, at: Date.now() }; ids.forEach(i => mark(i, right(i), byId[i], i in run.ans)); if (again) S.xr = xr; if (n > 3) { X.gen[n].f = 1; dirty = true; } S.run = null; save(); location.hash = `exam/${n}/result`; };
     if (Date.now() >= run.end) return finish();
-    main.innerHTML = `<div class="wrap"><h1 class="skip" tabindex="-1">${EX[n]}</h1><div class="ebar"><span>${EX[n]}</span><span class="tm" role="timer"></span></div><div class="examgrid"><div class="side"><div class="sheet" aria-label="답안표">${ids.map((_, i) => `<button data-i="${i}">${i + 1}</button>`).join('')}</div></div><div class="body"></div></div></div><dialog><p></p><div class="btns"><button class="btn no">계속 풀기</button><button class="btn ghost yes">제출하기</button></div></dialog>`;
+    main.innerHTML = `<div class="wrap"><h1 class="skip" tabindex="-1">${exName(n)}</h1><div class="ebar"><span>${exName(n)}</span><span class="tm" role="timer"></span></div><div class="examgrid"><div class="side"><div class="sheet" aria-label="답안표">${ids.map((_, i) => `<button data-i="${i}">${i + 1}</button>`).join('')}</div></div><div class="body"></div></div></div><dialog><p></p><div class="btns"><button class="btn no">계속 풀기</button><button class="btn ghost yes">제출하기</button></div></dialog>`;
     const body = $('.body'), dlg = $('dialog');
     const sheet = () => $$('.sheet button').forEach((b, i) => { b.className = (ids[i] in run.ans ? 'on' : '') + (Math.floor(i / 2) === run.p ? ' now' : ''); b.setAttribute('aria-label', `${i + 1}번 ${ids[i] in run.ans ? run.ans[ids[i]] + 1 + '번을 고름' : '안 풂'}`); });
     const page = () => {
@@ -180,12 +254,14 @@
   }
   function result(n) {
     const e = S.exam[n]; if (!e) return exam(n);
-    const ids = examIds(n), good = i => e.ans[i] === byId[i].a, k = ids.filter(good).length, bad = ids.filter(i => !good(i));
-    main.innerHTML = `<div class="wrap page"><div class="read"><h1 tabindex="-1">${EX[n]} 결과</h1><p class="score">${ids.length}문항 가운데 ${k}문항을 맞혔습니다</p><p class="lead">걸린 시간은 ${Math.floor(e.used / 60)}분 ${e.used % 60}초입니다.</p>
-      <table class="tbl"><thead><tr><th scope="col">영역</th><th scope="col">맞힌 문항</th></tr></thead><tbody>${AO.map(a => { const l = ids.filter(i => byId[i].area === a); return `<tr><td>${AREA[a]}</td><td>${l.length}문항 중 ${l.filter(good).length}</td></tr>`; }).join('')}</tbody></table>
-      ${bad.length ? `<h2>틀린 문항</h2>${bad.map(i => { const q = byId[i]; return `<details class="rv"><summary>${ids.indexOf(i) + 1}번 ${esc(q.kind)}${i in e.ans ? '' : ' (안 풂)'}</summary><div class="in">${ask(q)}${shown(q, e.ans[i])}<div class="why"><p>${esc(q.why)}</p></div></div></details>`; }).join('')}` : ''}
-      <div class="btns">${missed().length ? '<a class="btn" href="#retest">틀린 문제 다시 풀기</a>' : ''}<button class="btn ghost re">처음부터 다시 보기</button><a class="btn ghost" href="#exam">모의시험 목록</a></div></div></div>`;
-    $('.re').onclick = () => { delete S.exam[n]; save(); location.hash = 'exam/' + n; };
+    const ids = idsOf(n); if (!ids.length) return examHome();
+    const good = i => e.ans[i] === byId[i].a, k = ids.filter(good).length, bad = ids.filter(i => !good(i)), nx = nextExam();
+    main.innerHTML = `<div class="wrap page"><div class="read"><h1 tabindex="-1">${exName(n)} 결과</h1><p class="score">${ids.length}문항 가운데 ${k}문항을 맞혔습니다</p><p class="lead">걸린 시간은 ${Math.floor(e.used / 60)}분 ${e.used % 60}초입니다.</p>
+      <div class="btns" style="margin:20px 0 34px"><a class="btn" href="#exam/${nx}">${exName(nx)} 풀기</a>${missed().length ? '<a class="btn ghost" href="#retest">틀린 문제 다시 풀기</a>' : ''}</div>
+      <table class="tbl"><thead><tr><th scope="col">영역</th><th scope="col">맞힌 문항</th><th scope="col">더 풀기</th></tr></thead><tbody>${AO.map(a => { const l = ids.filter(i => byId[i].area === a); return `<tr><td>${AREA[a]}</td><td>${l.length}문항 중 ${l.filter(good).length}</td><td><a href="#more/${a}">계속 풀기</a></td></tr>`; }).join('')}</tbody></table>
+      ${bad.length ? `<h2>틀린 문항</h2>${bad.map(i => { const q = byId[i]; return `<details class="rv"><summary>${ids.indexOf(i) + 1}번 ${esc(q.kind)}${i in e.ans ? '' : ' (안 풂)'}</summary><div class="in">${ask(q)}${shown(q, e.ans[i])}${because(q, i in e.ans ? e.ans[i] : q.a)}</div></details>`; }).join('')}` : ''}
+      <div class="btns"><button class="btn ghost re">같은 시험 다시 보기</button><a class="btn ghost" href="#exam">모의시험 목록</a></div></div></div>`;
+    $('.re').onclick = () => { location.hash = 'exam/' + n; };
   }
 
   /* 지원서 글 */
@@ -218,8 +294,8 @@
   function render(first) {
     clearInterval(tick); keys = null;
     const [a, b, c] = location.hash.replace(/^#/, '').split('/');
-    ({ study: () => b ? learn(b) : study(), exam: () => b ? (c === 'result' ? result(+b) : exam(+b)) : examHome(), essay, apply, retest }[a] || home)();
-    $$('.nav a').forEach(x => { if (x.dataset.tab === (a === 'retest' ? 'study' : a || 'home')) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current'); });
+    ({ study: () => b ? learn(b) : study(), exam: () => b ? (c === 'result' ? result(+b) : exam(+b)) : examHome(), essay, apply, retest, more: () => more(b) }[a] || home)();
+    $$('.nav a').forEach(x => { if (x.dataset.tab === (a === 'retest' || a === 'more' ? 'study' : a || 'home')) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current'); });
     if (first !== true) { scrollTo(0, 0); const h = $('h1', main); if (h) h.focus({ preventScroll: true }); }
   }
   addEventListener('hashchange', render);

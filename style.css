@@ -34,10 +34,12 @@ button{font:inherit;color:inherit}
 .waferbox svg{display:block;width:100%;height:auto}
 .wcap{max-width:400px;margin:98px auto 0;text-align:center;color:var(--sub);font-size:16px}
 .wcap a{color:var(--ink);font-weight:700}
-.disc{fill:var(--wafer)}.d{fill:var(--die)}.e{fill:var(--rim)}.d.on{fill:var(--room)}.d.no{fill:#FF6B7C}
+.disc{fill:var(--wafer)}.d{fill:var(--die)}.e{fill:var(--rim)}.d.on{fill:var(--room)}.d.no{fill:#FF6B7C}.d.xr{fill:#6B79DC}
 .scan .d{animation:scan .5s both}
 .scan .d.on{animation-name:expose}
+.scan .d.xr{animation-name:glow}
 @keyframes scan{0%{fill:var(--die)}35%{fill:#8E9AE6}100%{fill:var(--die)}}
+@keyframes glow{0%{fill:var(--die)}40%{fill:#CDD4FF}100%{fill:#6B79DC}}
 @keyframes expose{0%{fill:var(--die)}40%{fill:#fff}100%{fill:var(--room)}}
 
 .sec{padding-top:52px}
@@ -74,6 +76,12 @@ button{font:inherit;color:inherit}
 .lessons a.fin small{background:var(--room);color:var(--ink);padding:2px 9px;border-radius:2px;font-weight:700}
 .group{margin:0 0 6px;font-size:20px}
 
+.drill{margin:-12px 0 52px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}
+.chips a{display:inline-flex;align-items:center;min-height:44px;padding:5px 13px;border-radius:4px;background:var(--mist);text-decoration:none;font-size:16px;font-weight:500}
+.chips a:hover{box-shadow:inset 0 0 0 2px var(--ink)}
+.chips a.weak{background:var(--room);font-weight:700}
+
 .note p{margin:0 0 16px}
 .tbl{width:100%;border-collapse:collapse;margin:0 0 20px;font-size:16px;line-height:1.5}
 .tbl th{text-align:left;font-weight:700;padding:8px 12px 8px 0;border-bottom:3px solid var(--ink)}
@@ -86,6 +94,7 @@ button{font:inherit;color:inherit}
 .ex li{padding:5px 0 5px 16px;border-left:4px solid var(--room)}
 
 .quiz{margin-top:40px;border-top:6px solid var(--ink);padding-top:20px}
+.quiz.bare{margin-top:0;border-top:0;padding-top:0}
 .qhead{display:flex;justify-content:space-between;gap:12px;color:var(--sub);font-size:16px;margin-bottom:8px}
 .qt{font-size:20px;font-weight:700;line-height:1.5;margin:0 0 14px}
 .qbox{white-space:pre-wrap;border:2px solid var(--line);border-radius:4px;padding:13px 16px;margin:0 0 16px;font-variant-numeric:tabular-nums}
@@ -113,10 +122,12 @@ label.ch:has(input:focus-visible){outline:3px solid var(--ink);outline-offset:3p
 .sw i{width:30px;height:30px}
 .why{margin:16px 0 0;padding:14px 16px;border-left:6px solid var(--ink);background:#fff}
 .why b{display:block}
-.why p{margin:2px 0 0}
+.why p{margin:2px 0 0;white-space:pre-line}
+.why p+p{margin-top:10px}
 
 .ebar{position:sticky;top:0;z-index:5;background:var(--room);margin:0 -20px 20px;padding:10px 20px;display:flex;justify-content:space-between;align-items:center;font-weight:700;font-variant-numeric:tabular-nums}
 .ebar.late{background:var(--bad);color:#fff}
+.ebar .btn{min-height:44px;padding:4px 16px}
 .sheet{display:grid;grid-template-columns:repeat(12,1fr);gap:3px;margin:0 0 24px}
 .sheet button{min-height:32px;padding:0;border:0;border-radius:2px;background:var(--mist);cursor:pointer;font-size:13px;font-variant-numeric:tabular-nums}
 .sheet button.on{background:var(--ink);color:#fff}
