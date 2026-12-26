@@ -165,6 +165,11 @@ details.rv .in{padding:14px 0 6px}
 .more{margin:8px 0 0;color:var(--sub);font-size:16px}
 .more:empty{display:none}
 .more.bad{color:var(--bad);font-weight:500}
+.proof{margin:0 0 34px;max-width:680px}
+.proof h2{font-size:22px;margin:0 0 6px}
+.proof ul{list-style:none;margin:0;padding:0}
+.proof li{padding:10px 0;border-bottom:1px solid var(--line)}
+.proof li:first-child{border-top:3px solid var(--ink)}
 .cnt{position:sticky;bottom:calc(56px + env(safe-area-inset-bottom));z-index:4;background:var(--room);margin:0 -20px;padding:10px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:700;font-variant-numeric:tabular-nums}
 .cnt.over{background:var(--bad);color:#fff}
 .cnt .btn{min-height:44px;padding:4px 16px}

@@ -153,14 +153,16 @@
   const stepLi = s => `<li><label><input type="checkbox" data-s="${s.id}"${S.chk[s.id] ? ' checked' : ''}><span>${esc(s.t)}</span></label><p>${esc(s.d)}</p></li>`;
   const bindSteps = () => $$('[data-s]').forEach(c => c.onchange = () => { S.chk[c.dataset.s] = c.checked ? 1 : 0; save(); });
 
+  const chars = id => [...ESSAY.find(d => d.id === id).qs.map((_, i) => (S.essay[id + i] || '').trim()).filter(Boolean).join('\n')].length;
   function home() {
     const [h, sub] = headline(), n = nextLesson(), ex = EO.filter(k => !S.exam[k]), wk = weak().slice(0, 4), rest = LES.filter(l => !done(l)).length + ex.length;
     const ok = ALL.filter(i => S.ok[i]).length, ms = missed().length, open = new Date() < DL;
     const cta = S.run ? `<a class="btn" href="#exam/${S.run.n}">풀던 시험 이어서 보기</a>` : n ? `<a class="btn" href="#study/${n.id}">‘${esc(n.t)}’ 공부하기</a>` : `<a class="btn" href="#exam/${nextExam()}">${exName(nextExam())} 풀기</a>`;
+    const wi = chars('intro'), wp = chars('plan'), wd = wi < 700 ? 'intro' : wp < 700 ? 'plan' : ''; // 덜 쓴 글부터 권한다
     const todo = STEPS.filter(s => !S.chk[s.id]).slice(0, 3);
     main.innerHTML = `<section class="hero"><div class="wrap"><div><h1 tabindex="-1">${h}</h1><p class="when">${sub}</p>${open && rest ? `<p class="pace">${pace(rest)}</p>` : ''}<div class="btns">${cta}<a class="btn ghost" href="#more">섞어서 계속 풀기</a></div></div><div class="waferbox">${wafer(true)}</div></div></section>
       <div class="wrap wcap">${ALL.length}문항 가운데 ${ok}문항을 맞혔습니다.${S.xr ? ` 새로 나온 문제는 ${S.xr.toLocaleString()}문항 맞혔습니다.` : ''}${ms ? ` <a href="#retest">틀린 ${ms}문항 다시 풀기</a>` : ''}</div>
-      <section class="sec wrap"><h2>글이 70점, 시험이 30점입니다</h2><div class="bar"><a href="#essay"><b>70</b>자기소개서와 학업계획서</a><a href="#study"><b>30</b>학업수행<wbr>검사</a></div><p class="lead read">둘을 더해 60점이 안 되면 모집 인원이 남아도 불합격입니다. 글은 학과 교수 두 명이 읽고 매긴 점수의 평균을 냅니다.</p></section>
+      <section class="sec wrap"><h2>글이 70점, 시험이 30점입니다</h2><div class="bar"><a href="#essay"><b>70</b>자기소개서와 학업계획서</a><a href="#study"><b>30</b>학업수행<wbr>검사</a></div><p class="lead read">둘을 더해 60점이 안 되면 모집 인원이 남아도 불합격입니다. 글은 학과 교수 두 명이 읽고 매긴 점수의 평균을 냅니다.${wi + wp ? ` 지금까지 자기소개서 ${wi.toLocaleString()}자, 학업계획서 ${wp.toLocaleString()}자를 썼습니다.` : ''}</p><div class="btns"><a class="btn" href="#essay/${wd || 'intro'}">${wd ? (wd === 'intro' ? '자기소개서' : '학업계획서') + ((wd === 'intro' ? wi : wp) ? ' 이어 쓰기' : ' 쓰기') : '지원서 글 다듬기'}</a></div></section>
       <div class="wrap two"><section class="sec">${todo.length ? `<h2>먼저 할 일</h2><ul class="steps">${todo.map(stepLi).join('')}</ul><p><a href="#apply">지원 순서와 날짜 모두 보기</a></p>` : '<h2>지원 준비를 모두 마쳤습니다</h2><p><a href="#apply">지원 순서와 날짜 보기</a></p>'}</section>
       <section class="sec"><h2>영역별 진도</h2><ul class="areas">${AO.slice(1).concat('school').map(a => `<li><b>${AREA[a]}</b><span class="strip" role="img" aria-label="${ALL.filter(i => areaOf(i) === a).length}문항 가운데 ${ALL.filter(i => areaOf(i) === a && S.ok[i]).length}문항 맞힘">${ALL.filter(i => areaOf(i) === a).map(i => `<i class="${S.ok[i] ? 'on' : S.miss[i] ? 'no' : ''}"></i>`).join('')}</span></li>`).join('')}</ul>${wk.length ? `<h2 style="margin-top:36px">자주 틀리는 유형</h2><div class="chips">${wk.map(chip).join('')}</div>` : ''}</section></div>`;
     bindSteps();
@@ -266,7 +268,7 @@
 
   /* 지원서 글: 노란 빈칸에 재료를 적으면 문장이 되고, 내 글로 옮겨 고쳐 쓴다 */
   let doc = 'intro';
-  const BLANK = /\{(\w+):([^|}]+)\|([^}]+)\}(?:<([^\/>]+)\/([^>]+)>)?/g, SECRET = /수율|레시피|공정 ?조건|선폭|\d ?(?:nm|나노)|고객사|불량률|생산량|납품가|단가/;
+  const BLANK = /\{(\w+):([^|}]+)\|([^}]+)\}(?:<([^\/>]+)\/([^>]+)>)?/g, PROOF = window.PROOF;
   const josa = (w, a, b) => { const f = MAKE.fin(w); return a === '이라는' && /다$/.test(w) ? '는' : f && !(b === '로' && f === 8) ? a : b; }, neat = s => s.replace(/\s+/g, ' ').trim();
   function essay() {
     const D = ESSAY.find(d => d.id === doc), v = i => S.essay[doc + i] || '', mat = S.mat, len = s => [...s].length, keysOf = t => [...t.matchAll(BLANK)].map(m => m[1]);
@@ -275,14 +277,19 @@
       <p class="warn">설비 이름, 공정 조건, 수율 같은 회사 내부 정보는 적지 않습니다.</p>
       <div class="tabs">${ESSAY.map(d => `<button data-d="${d.id}" aria-pressed="${d.id === doc}">${d.t}</button>`).join('')}</div></div>
       ${D.qs.map((q, i) => `<section class="eitem"><div class="eh"><h2>${esc(q[0])}</h2><p class="hint">${esc(q[1])}</p></div><div class="ef"><div class="fill">${q[2].map(line).join('')}</div><div class="mv"><button class="btn" data-m="${i}">내 글로 옮기기</button><span class="left" role="status"></span></div></div><div class="et"><div class="tl"><label for="t${i}">내 글</label><span class="len"></span></div><textarea id="t${i}" data-i="${i}"></textarea><p class="more"></p></div></section>`).join('')}
+      <section class="proof" hidden><h2>내기 전 점검</h2><ul></ul></section>
       <div class="cnt"><span aria-live="off"></span><button class="btn cp">전체 복사</button></div>
-      <p style="margin-top:22px">쓰기 전에 <a href="${SITE}/user/comm/html/go_AG20.do" target="_blank" rel="noopener">학교가 올려 둔 작성 예시</a>를 읽어 보면 분량과 말투를 짐작할 수 있습니다.</p></div><dialog><p>지금 있는 글을 지우고 초안으로 바꿀까요?</p><div class="btns"><button class="btn no">그대로 두기</button><button class="btn ghost yes">초안으로 바꾸기</button></div></dialog>`;
+      <p style="margin-top:22px">쓰기 전에 <a href="${SITE}/user/comm/html/go_AG20.do" target="_blank" rel="noopener">학교가 올려 둔 작성 예시</a>를 읽어 보면 분량과 말투를 짐작할 수 있습니다. 지원서 화면에는 임시저장이 있어서, 제출을 마치기 전까지는 글을 고칠 수 있습니다.</p></div><dialog><p>지금 있는 글을 지우고 초안으로 바꿀까요?</p><div class="btns"><button class="btn no">그대로 두기</button><button class="btn ghost yes">초안으로 바꾸기</button></div></dialog>`;
     const items = $$('.eitem'), dlg = $('dialog'), blanks = $$('.bl');
     const texts = () => D.qs.map((_, i) => v(i).trim()).filter(Boolean), count = () => { const n = len(texts().join('\n')); $('.cnt span').textContent = `${D.t} ${n.toLocaleString()} / 1,000자`; $('.cnt').classList.toggle('over', n > 1000); };
     const left = i => D.qs[i][2].flatMap(keysOf).filter(k => !mat[k]).length, tell = i => { const n = left(i); $('.left', items[i]).textContent = n ? `남은 빈칸 ${n}곳` : '빈칸을 모두 채웠습니다'; };
-    const note = i => { const s = v(i).trim(), n = len(s), bad = (s.match(SECRET) || [])[0], p = $('.more', items[i]); $('.len', items[i]).textContent = `${n.toLocaleString()}자`; p.className = bad ? 'more bad' : 'more'; p.textContent = bad ? `‘${bad}’${MAKE.fin(bad) ? '이' : '가'} 들어 있습니다. 회사 내부 정보라면 지웁니다.` : n && n < 250 ? `300자쯤으로 늘리려면 이런 내용을 더 적습니다. ${D.qs[i][3]}.` : ''; };
+    const note = i => { const s = v(i).trim(), n = len(s), bad = PROOF ? PROOF.secret(s) : '', p = $('.more', items[i]); $('.len', items[i]).textContent = `${n.toLocaleString()}자`; p.className = bad ? 'more bad' : 'more'; p.textContent = bad ? `‘${bad}’${MAKE.fin(bad) ? '이' : '가'} 들어 있습니다. 회사 내부 정보라면 지웁니다.` : n && n < 250 ? `300자쯤으로 늘리려면 이런 내용을 더 적습니다. ${D.qs[i][3]}.` : ''; };
+    let wait; const proof = () => { // 고칠 곳만 보여 준다
+      const r = PROOF && PROOF.look(D.qs.map((q, i) => ({ t: q[0], s: v(i), same: !!mat['#' + doc + i] && v(i).trim() === mat['#' + doc + i] }))), box = $('.proof'); if (!box) return;
+      box.hidden = !r; $('ul', box).innerHTML = r ? (r.length ? r : ['고칠 곳이 보이지 않습니다. 내기 전에 소리 내어 한 번 읽어 봅니다.']).map(x => `<li>${esc(x)}</li>`).join('') : '';
+    };
     const area = i => $('textarea', items[i]), fit = t => { t.style.height = 'auto'; t.style.height = Math.max(200, t.scrollHeight + 4) + 'px'; };
-    const keep = (i, s) => { S.essay[doc + i] = s; save(); count(); note(i); fit(area(i)); };
+    const keep = (i, s) => { S.essay[doc + i] = s; save(); count(); note(i); fit(area(i)); clearTimeout(wait); wait = setTimeout(proof, 350); };
     const draft = i => D.qs[i][2].filter(t => keysOf(t).every(k => mat[k])).map(t => {
       const s = t.replace(BLANK, (m, k, l, x, a, b, at) => { const w = at + m.length < t.length ? mat[k].replace(/[\s.,!?]+$/, '') : mat[k]; return a ? w + josa(w, a, b) : w; });
       return /[.!?]$/.test(s) ? s : s + '.';
@@ -304,9 +311,9 @@
       const now = v(i).trim(); if (!now || now === mat[id] || now === s) return run();
       $('.yes', dlg).onclick = () => { dlg.close(); run(); }; $('.no', dlg).onclick = () => dlg.close(); dlg.showModal();
     });
-    $$('[data-d]').forEach(b => b.onclick = () => { doc = b.dataset.d; essay(); $('.tabs [aria-pressed=true]').focus({ preventScroll: true }); });
+    $$('[data-d]').forEach(b => b.onclick = () => { doc = b.dataset.d; history.replaceState(null, '', '#essay/' + doc); essay(); $('.tabs [aria-pressed=true]').focus({ preventScroll: true }); });
     $('.cp').onclick = async e => { const b = e.target, s = texts().join('\n'); let ok = true; try { await navigator.clipboard.writeText(s); } catch (x) { ok = false; } b.textContent = !s ? '쓴 글이 없습니다' : ok ? '복사했습니다' : '복사하지 못했습니다'; setTimeout(() => b.textContent = '전체 복사', 1800); };
-    count();
+    count(); proof();
   }
 
   function apply() {
@@ -322,7 +329,7 @@
   function render(first) {
     clearInterval(tick); keys = null;
     const [a, b, c] = location.hash.replace(/^#/, '').split('/');
-    ({ study: () => b ? learn(b) : study(), exam: () => b ? (c === 'result' ? result(+b) : exam(+b)) : examHome(), essay, apply, retest, more: () => more(b) }[a] || home)();
+    ({ study: () => b ? learn(b) : study(), exam: () => b ? (c === 'result' ? result(+b) : exam(+b)) : examHome(), essay: () => { if (ESSAY.some(d => d.id === b)) doc = b; essay(); }, apply, retest, more: () => more(b) }[a] || home)();
     $$('.nav a').forEach(x => { if (x.dataset.tab === (a === 'retest' || a === 'more' ? 'study' : a || 'home')) x.setAttribute('aria-current', 'page'); else x.removeAttribute('aria-current'); });
     if (first !== true) { scrollTo(0, 0); const h = $('h1', main); if (h) h.focus({ preventScroll: true }); }
   }
