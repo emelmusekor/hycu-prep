@@ -290,7 +290,7 @@
       () => [`${H}의 전략목표가 아닌 것은 무엇인가?`, '', pick(['이윤 극대화를 위한 사업 혁신', '교내 행사를 위한 시설 혁신', '순위 경쟁을 위한 홍보 혁신']), STR.map(x => `${x[0]} ${x[1]} 혁신`), '전략목표는 서비스, 교육, 교육플랫폼, 경영의 네 가지 혁신입니다.'],
       () => [`${H}의 10대 핵심역량에 속하지 않는 것은 무엇인가?`, '', pick(['이윤추구', '경쟁우위', '체력단련', '외모관리']), some(['자율책임', '자기관리', '지식탐구', '종합적사고', '창의', '협의조정', '책임의식', '글로벌소통', '나눔', '공감'], 4), '10대 핵심역량은 자율책임, 자기관리, 지식탐구, 종합적사고, 창의, 협의조정, 책임의식, 글로벌소통, 나눔, 공감입니다.']
     ];
-    add('SCHOOL', 'school', 'H1', '교육이념과 목표', S, f => { const [q, box, right, wrong, why] = f(); return make('school', '교육이념과 목표', q, box, right, wrong, why); });
+    add('SCHOOL', 'school', 'H1', '교육이념과 목표', S, f => { const [q, box, right, wrong, why] = f(); return make('school', '교육이념과 목표', q, both(box, [right, ...wrong.map(x => Array.isArray(x) ? x[0] : x)]), right, wrong, why); });
 
     act('ACTH1', 'school', 'H1', '이념과 인재상 설명');
     add('VIRTUE', 'school', 'H1', '네 가지 덕목', DATA.virtue.flatMap(v => v.d.flatMap(d => [[v, d, 0], [v, d, 1]])), ([v, d, back]) => {
